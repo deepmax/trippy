@@ -1,0 +1,51 @@
+package tests
+
+import (
+	"strings"
+	"testing"
+	. "trippy/engine"
+)
+
+type PositionResult struct {
+	fen   string
+	depth int
+	score Score
+	line  string
+}
+
+func TestSearch_Search(t *testing.T) {
+
+	var positions = []PositionResult{
+		{"k7/P7/KP6/8/8/8/8/8 w - - 0 1", 2, MATE_SCORE, "b6b7"},
+		{"k7/PP6/K7/8/8/8/8/8 b - - 0 1", 0, MATE_SCORE, ""},
+		{"k7/P7/KP6/8/8/8/8/8 b - - 0 1", 0, STALEMATE_SCORE, ""},
+		{"1k6/2NB4/1K6/8/8/8/8/8 w - - 0 1", 4, MATE_SCORE, "c7a6 b8a8 d7c6"},
+		{"k7/8/1KN1B3/8/8/8/8/8 w - - 2 2", 6, MATE_SCORE, "c6b4 a8b8 b4a6 b8a8 e6d5"},
+		{"2N5/8/k2K4/8/p1PB4/P7/8/8 w - - 0 1", 8, MATE_SCORE, "d6c7 a6a5 d4f6 a5a6 f6d8 a6a5 c7b7"},
+		{"k7/2PK4/8/8/8/8/8/8 w - - 0 1", 6, MATE_SCORE, "d7c6 a8a7 c7c8R a7a6 c8a8"},
+	}
+
+	for i, position := range positions {
+
+		var b Board
+		b.LoadBoard(position.fen)
+
+		InitTransTable()
+
+		score := b.Search(MIN_SCORE, MAX_SCORE, position.depth, true, true)
+
+		score = UnMateDepth(score)
+
+		position.score *= Score(b.Turn())
+
+		if score != position.score {
+			t.Errorf("[#%d] Expected score %d, but got %d", i, position.score, score)
+		}
+
+		line := strings.TrimSpace(b.MakePv().LineString())
+
+		if line != position.line {
+			t.Errorf("[#%d] Expected line [%s], but got [%s]", i, position.line, line)
+		}
+	}
+}
