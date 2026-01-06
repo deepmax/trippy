@@ -16,7 +16,7 @@ func TestBoard_GenerateMoves1(t *testing.T) {
 	whiteExpectedMoves := []string{
 		"a1b1", "a1c1", "a1d1", "e1d1", "e1f1", "e1e2", "e1f2", "h1f1", "h1g1", "a2a3", "a2a4", "g2f1", "g2f3",
 		"g2h3", "g2e4", "g2d5", "g2c6", "g2b7", "g2a8", "h2h3", "g3h4", "a5a3", "a5a4", "a5b4", "a5a6", "a5b6",
-		"a5a7", "g7g8Q", "g7g8R", "g7g8B", "g7g8N", "g7h8Q", "g7h8R", "g7h8B", "g7h8N", "b5c6", "e1g1", "e1c1",
+		"a5a7", "g7g8q", "g7g8r", "g7g8b", "g7g8n", "g7h8q", "g7h8r", "g7h8b", "g7h8n", "b5c6", "e1g1", "e1c1",
 	}
 
 	blackExpectedMoves := []string{
@@ -29,7 +29,7 @@ func TestBoard_GenerateMoves1(t *testing.T) {
 	}
 
 	for _, expectedMove := range whiteExpectedMoves {
-		if !findMove(&b, whiteMoves, expectedMove) {
+		if !findMove(whiteMoves, expectedMove) {
 			t.Errorf("Expected move %s but not found", expectedMove)
 		}
 	}
@@ -39,14 +39,13 @@ func TestBoard_GenerateMoves1(t *testing.T) {
 	}
 
 	for _, expectedMove := range blackExpectedMoves {
-		if !findMove(&b, blackMoves, expectedMove) {
+		if !findMove(blackMoves, expectedMove) {
 			t.Errorf("Expected move %s but not found", expectedMove)
 		}
 	}
 }
 
 func TestBoard_GenerateMoves2(t *testing.T) {
-
 	var b Board
 
 	b.LoadBoard("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1")
@@ -57,7 +56,6 @@ func TestBoard_GenerateMoves2(t *testing.T) {
 }
 
 func TestBoard_GenerateMoves3(t *testing.T) {
-
 	var b Board
 
 	b.LoadBoard("1kr1R3/p7/P1B5/2K5/8/8/8/8 b - - 0 1")
@@ -69,7 +67,7 @@ func TestBoard_GenerateMoves3(t *testing.T) {
 	blackMoves := b.GenerateLegalMoves()
 
 	for _, expectedMove := range blackExpectedMoves {
-		if !findMove(&b, blackMoves, expectedMove) {
+		if !findMove(blackMoves, expectedMove) {
 			t.Errorf("Expected move %s but not found", expectedMove)
 		}
 	}
@@ -84,10 +82,19 @@ func TestBoard_GenerateMoves4(t *testing.T) {
 
 	b.LoadBoard("1n6/2b1r3/3p1p2/p1p4Q/5k2/5P2/PP4PP/2R1R1K1 w - - 6 34")
 
-	moves := b.NoChecksNoCastlesNoEnpassantMoves()
+	// Generate pseudo-legal moves (not including checks on castles or enpassant)
+	moves := b.GenerateMoves()
 
-	if len(moves) != 40 {
-		t.Errorf("Expected 40 moves numbers, but got %d", len(moves))
+	// Count non-castling, non-enpassant moves
+	count := 0
+	for _, m := range moves {
+		if !m.IsCastle() && !m.IsEnpassant() {
+			count++
+		}
+	}
+
+	if count != 40 {
+		t.Errorf("Expected 40 moves numbers, but got %d", count)
 	}
 }
 
@@ -96,7 +103,7 @@ func TestBoard_GenerateMoves5(t *testing.T) {
 
 	b.LoadBoard("rnbqkbnr/ppp1p1pp/8/3pPpP1/8/8/PPPP1P1P/RNBQKBNR w KQkq f6 0 5")
 
-	moves := b.EnpassantMoves()
+	moves := FilterEnpassant(b.GenerateMoves())
 
 	if len(moves) != 2 {
 		t.Errorf("Expected 2 enpassant moves numbers, but got %d", len(moves))
@@ -139,10 +146,9 @@ func TestBoard_UpdateCastleRights(t *testing.T) {
 	}
 }
 
-
-func findMove(base *Board, moves []Board, item string) bool {
+func findMove(moves []Move, item string) bool {
 	for _, move := range moves {
-		if base.MakeMoveToString(&move) == item {
+		if MoveToUCI(move) == item {
 			return true
 		}
 	}
@@ -164,10 +170,10 @@ func TestBoard_GenerateMovesIterative(t *testing.T) {
 	var expected = []IterativeMoveGenExpected{
 		{1, 20, 0, 0, 0, 0, 0, 0},
 		{2, 400, 0, 0, 0, 0, 0, 0},
-		{3, 8902, 34, 0, 0, 0, 12*0, 0},
-		{4, 197281, 1576, 0, 0, 0, 469*0, 8*0},
-		{5, 4865609, 82719, 258*0, 0, 0, 27351*0, 347*0},
-		{6, 119060324, 2812008, 5248*0, 0, 0, 809099*0, 10828*0},
+		{3, 8902, 34, 0, 0, 0, 12 * 0, 0},
+		{4, 197281, 1576, 0, 0, 0, 469 * 0, 8 * 0},
+		{5, 4865609, 82719, 258 * 0, 0, 0, 27351 * 0, 347 * 0},
+		{6, 119060324, 2812008, 5248 * 0, 0, 0, 809099 * 0, 10828 * 0},
 	}
 
 	var b Board
@@ -182,15 +188,14 @@ func TestBoard_GenerateMovesIterative(t *testing.T) {
 
 func iterativeMoveGenTest(board *Board, depth int) (itr IterativeMoveGenExpected) {
 	if depth <= 1 {
-
 		moves := board.GenerateLegalMoves()
 
 		itr = IterativeMoveGenExpected{
 			nodes:      len(moves),
-			captures:   len(board.Filter(moves, CAPTURE_MOVE)),
-			castles:    len(board.Filter(moves, CASTLE_MOVE)),
-			promotions: len(board.Filter(moves, PROMOTION_MOVE)),
-			enpassants: len(board.Filter(moves, ENPASSANT_MOVE)),
+			captures:   len(FilterCaptures(moves)),
+			castles:    len(FilterCastles(moves)),
+			promotions: len(FilterPromotions(moves)),
+			enpassants: len(FilterEnpassant(moves)),
 		}
 
 		return
@@ -201,8 +206,11 @@ func iterativeMoveGenTest(board *Board, depth int) (itr IterativeMoveGenExpected
 	}
 
 	children := board.GenerateLegalMoves()
-	for _, child := range children {
-		c := iterativeMoveGenTest(&child, depth-1)
+	for _, move := range children {
+		// Apply the move
+		undo := board.MakeMove(move)
+		c := iterativeMoveGenTest(board, depth-1)
+		board.UnmakeMove(move, undo)
 
 		itr.nodes += c.nodes
 		itr.checks += c.checks

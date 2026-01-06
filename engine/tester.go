@@ -13,39 +13,45 @@ func Tester() {
 
 	// b.LoadBoard(INITIAL_FEN)
 	// b.LoadBoard(INITIAL_FEN)
-	// b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
-	b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
+	b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
+	// b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
 	// b.LoadBoard("3b4/8/7p/5K1k/8/6p1/6P1/2R5 w - - 0 1") // 1. Rh1+ Bh4 2. Rh2 gxh2 3. g4#
 
 	fmt.Println(b.SaveBoard())
 	b.Print()
 
 	depth := 10
-	deepening := true
-	score := MIN_SCORE
 
 	t := time.Now()
 
-	if !deepening {
-		score = b.Search(MIN_SCORE, MAX_SCORE, depth, true)
-	} else {
-		score, _ = b.Deepening(depth)
-	}
+	// Run the search
+	score, bestMove := b.Deepening(depth)
 
 	te := time.Since(t).Nanoseconds() / 1000000000.0
 
 	fmt.Println()
 
-	pv := b.MakePv()
+	// Extract PV using new method
+	pvMoves := b.ExtractPV(depth + 5)
+	pvStr := ""
+	for _, m := range pvMoves {
+		pvStr += MoveToUCI(m) + " "
+	}
 
-	fmt.Println("PV   :", pv.LineString())
+	fmt.Println("PV   :", pvStr)
+	fmt.Println("Best :", MoveToUCI(bestMove))
 	fmt.Println("Score:", score)
 	fmt.Println("Time :", te, "secs")
 	fmt.Println("Nodes:", ComputedNodes)
-	fmt.Println("Hits :", TransTableHits, " TT-size:", len(TransTable))
+	fmt.Println("Hits :", TransTableHits, " TT-size:", TT_SIZE)
 
-	pv.Last().Print()
-	fmt.Println(pv.Last().Eval())
+	// Show final position
+	finalBoard := b
+	for _, m := range pvMoves {
+		finalBoard.MakeMove(m)
+	}
+	finalBoard.Print()
+	fmt.Println("Final eval:", finalBoard.Eval())
 }
 
 /*

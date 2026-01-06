@@ -26,6 +26,7 @@ type Board struct {
 	plyFull   uint
 	move      Move
 	history   []uint64
+	hash      uint64 // Incrementally updated Zobrist hash
 }
 
 const (
@@ -210,11 +211,10 @@ func (board *Board) SaveBoard() string {
 }
 
 func (board *Board) ApplyMoveSeq(seq string) *Board {
-
 	moves := strings.Fields(strings.TrimSpace(seq))
 
-	for _, move := range moves {
-		if applied, err := board.MakeStringToMove(move); err == nil {
+	for _, moveStr := range moves {
+		if applied, err := board.ApplyMoveString(moveStr); err == nil {
 			*board = *applied
 		} else {
 			panic(err)
@@ -410,35 +410,41 @@ func (board *Board) Equals(b *Board) bool {
 		board.enpassant == b.enpassant
 }
 
-func (board *Board) MakeStringToMove(move string) (*Board, error) {
+// ParseMove parses a UCI move string and returns the matching legal move
+func (board *Board) ParseMove(moveStr string) (Move, error) {
+	moveStr = strings.ToLower(moveStr)
+	legalMoves := board.GenerateLegalMoves()
 
-	possibleMoves := board.GenerateLegalMoves()
-	possible := false
-	var result *Board
-
-	for i := range possibleMoves {
-
-		if strings.ToLower(board.MakeMoveToString(&possibleMoves[i])) == strings.ToLower(move) {
-			possible = true
-			result = &possibleMoves[i]
-			break
+	for _, move := range legalMoves {
+		if MoveToUCI(move) == moveStr {
+			return move, nil
 		}
 	}
 
-	if !possible {
-		return nil, errors.New("Move is not possible")
-	}
-
-	return result, nil
+	return NullMove, errors.New("move is not legal")
 }
 
-func (board *Board) MakeMoveToString(next *Board) string {
-
-	promotion := ""
-	if next.move.promoted != NO_PIECE {
-		promotion = fmt.Sprintf("%c", PieceToLabel(next.move.promoted))
+// ApplyMoveString parses and applies a UCI move, returning the new board state
+func (board *Board) ApplyMoveString(moveStr string) (*Board, error) {
+	move, err := board.ParseMove(moveStr)
+	if err != nil {
+		return nil, err
 	}
-	return strings.ToLower(SquareToLabel(next.move.from)+SquareToLabel(next.move.to)) + promotion
+
+	// Create a copy and apply the move
+	newBoard := *board
+	newBoard.MakeMove(move)
+
+	// Update history for the new board
+	newBoard.history = append([]uint64(nil), board.history...)
+	newBoard.history = append(newBoard.history, newBoard.GetHash())
+
+	return &newBoard, nil
+}
+
+// MoveToString converts a move to UCI string (deprecated, use MoveToUCI instead)
+func (board *Board) MoveToString(move Move) string {
+	return MoveToUCI(move)
 }
 
 func (board *Board) Print() *Board {
@@ -521,4 +527,276 @@ func (board *Board) TurnIndex() int {
 	} else {
 		return 0
 	}
+}
+
+// MakeMove applies a move to the board in-place and returns undo info
+func (board *Board) MakeMove(move Move) UndoInfo {
+	undo := UndoInfo{
+		captured:  move.captured,
+		enpassant: board.enpassant,
+		castle:    board.castle,
+		plyClock:  board.plyClock,
+		hash:      board.hash,
+	}
+
+	from := move.from
+	to := move.to
+	piece := board.Piece(from)
+
+	// Update hash incrementally - remove piece from source
+	board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(piece)][from]
+
+	// Handle capture - remove captured piece from hash
+	if move.captured != NO_PIECE {
+		if move.IsEnpassant() {
+			// En passant: captured pawn is not on 'to' square
+			var capturedSq Square
+			if board.turn == WHITE {
+				capturedSq = to - 8
+			} else {
+				capturedSq = to + 8
+			}
+			board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(move.captured)][capturedSq]
+			board.RemovePiece(capturedSq)
+		} else {
+			board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(move.captured)][to]
+		}
+	}
+
+	// Move the piece
+	board.RemovePiece(from)
+
+	// Handle promotion
+	if move.IsPromotion() {
+		board.SetPiece(move.promoted, to)
+		board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(move.promoted)][to]
+	} else {
+		board.SetPiece(piece, to)
+		board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(piece)][to]
+	}
+
+	// Handle castling move - also move the rook
+	if move.IsCastle() {
+		var rookFrom, rookTo Square
+		if board.turn == WHITE {
+			if to == G1 { // Kingside
+				rookFrom, rookTo = H1, F1
+			} else { // Queenside (C1)
+				rookFrom, rookTo = A1, D1
+			}
+		} else {
+			if to == G8 { // Kingside
+				rookFrom, rookTo = H8, F8
+			} else { // Queenside (C8)
+				rookFrom, rookTo = A8, D8
+			}
+		}
+		rook := board.Piece(rookFrom)
+		board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(rook)][rookFrom]
+		board.hash ^= ZorbrisPieceRandoms[pieceToHashIndex(rook)][rookTo]
+		board.MovePiece(rookFrom, rookTo)
+	}
+
+	// Update en passant square
+	board.enpassant = 0
+	if piece.Abs() == WHITE_PAWN {
+		if board.turn == WHITE && from+16 == to {
+			// Check if enemy pawn can capture en passant
+			if WHITE_PAWN_CAPTURE_MOVE[from+8]&board.pawns&board.blacks != 0 {
+				board.enpassant = to - 8
+			}
+		} else if board.turn == BLACK && from-16 == to {
+			if BLACK_PAWN_CAPTURE_MOVE[from-8]&board.pawns&board.whites != 0 {
+				board.enpassant = to + 8
+			}
+		}
+	}
+
+	// Update hash for en passant change
+	if undo.enpassant != 0 {
+		board.hash ^= ZorbristSquareRandoms[undo.enpassant]
+	}
+	if board.enpassant != 0 {
+		board.hash ^= ZorbristSquareRandoms[board.enpassant]
+	}
+
+	// Update castling rights
+	board.updateCastleRightsForMove(from, to)
+
+	// Update hash for castle rights change
+	for i := CastleSide(0); i < 4; i++ {
+		oldHas := undo.castle&(1<<i) != 0
+		newHas := board.castle&(1<<i) != 0
+		if oldHas != newHas {
+			board.hash ^= ZorbrisCastleRandoms[i]
+		}
+	}
+
+	// Update ply counters
+	board.plyClock++
+	if move.IsCapture() || piece.Abs() == WHITE_PAWN {
+		board.plyClock = 0
+	}
+	if board.turn == BLACK {
+		board.plyFull++
+	}
+
+	// Toggle turn
+	board.turn = -board.turn
+	board.hash ^= ZorbristWhiteTurnRandom
+
+	// Store the move
+	board.move = move
+
+	return undo
+}
+
+// UnmakeMove restores the board to the state before the move
+func (board *Board) UnmakeMove(move Move, undo UndoInfo) {
+	from := move.from
+	to := move.to
+
+	// Toggle turn back
+	board.turn = -board.turn
+
+	// Restore the piece to its original position
+	if move.IsPromotion() {
+		// Restore a pawn, not the promoted piece
+		if board.turn == WHITE {
+			board.SetPiece(WHITE_PAWN, from)
+		} else {
+			board.SetPiece(BLACK_PAWN, from)
+		}
+		board.RemovePiece(to)
+	} else {
+		piece := board.Piece(to)
+		board.RemovePiece(to)
+		board.SetPiece(piece, from)
+	}
+
+	// Restore captured piece
+	if move.captured != NO_PIECE {
+		if move.IsEnpassant() {
+			var capturedSq Square
+			if board.turn == WHITE {
+				capturedSq = to - 8
+			} else {
+				capturedSq = to + 8
+			}
+			board.SetPiece(move.captured, capturedSq)
+		} else {
+			board.SetPiece(move.captured, to)
+		}
+	}
+
+	// Restore rook for castling
+	if move.IsCastle() {
+		var rookFrom, rookTo Square
+		if board.turn == WHITE {
+			if to == G1 {
+				rookFrom, rookTo = H1, F1
+			} else {
+				rookFrom, rookTo = A1, D1
+			}
+		} else {
+			if to == G8 {
+				rookFrom, rookTo = H8, F8
+			} else {
+				rookFrom, rookTo = A8, D8
+			}
+		}
+		// Move rook back: from rookTo to rookFrom
+		board.MovePiece(rookTo, rookFrom)
+	}
+
+	// Restore state from undo info
+	board.enpassant = undo.enpassant
+	board.castle = undo.castle
+	board.plyClock = undo.plyClock
+	board.hash = undo.hash
+
+	// Restore plyFull
+	if board.turn == BLACK {
+		board.plyFull--
+	}
+}
+
+// updateCastleRightsForMove updates castling rights based on piece movement
+func (board *Board) updateCastleRightsForMove(from, to Square) {
+	// King moves - lose all castling rights for that side
+	if from == E1 || to == E1 {
+		board.SetCastleRight(KING_SIDE, WHITE, false)
+		board.SetCastleRight(QUEEN_SIDE, WHITE, false)
+	}
+	if from == E8 || to == E8 {
+		board.SetCastleRight(KING_SIDE, BLACK, false)
+		board.SetCastleRight(QUEEN_SIDE, BLACK, false)
+	}
+
+	// Rook moves or captures - lose castling rights for that corner
+	if from == H1 || to == H1 {
+		board.SetCastleRight(KING_SIDE, WHITE, false)
+	}
+	if from == A1 || to == A1 {
+		board.SetCastleRight(QUEEN_SIDE, WHITE, false)
+	}
+	if from == H8 || to == H8 {
+		board.SetCastleRight(KING_SIDE, BLACK, false)
+	}
+	if from == A8 || to == A8 {
+		board.SetCastleRight(QUEEN_SIDE, BLACK, false)
+	}
+}
+
+// pieceToHashIndex converts a piece to its Zobrist hash index (0-11)
+func pieceToHashIndex(p Piece) int {
+	// Pieces: -6 to +6 (excluding 0)
+	// Map to: 0-11
+	if p > 0 {
+		return int(p - 1) // WHITE_PAWN(1) -> 0, WHITE_KING(6) -> 5
+	}
+	return int(-p + 5) // BLACK_PAWN(-1) -> 6, BLACK_KING(-6) -> 11
+}
+
+// InitHash computes the initial hash for the board (call after loading position)
+func (board *Board) InitHash() {
+	board.hash = board.computeFullHash()
+}
+
+// computeFullHash computes the full Zobrist hash (used for initialization)
+func (board *Board) computeFullHash() uint64 {
+	hash := uint64(0)
+
+	if board.turn == WHITE {
+		hash ^= ZorbristWhiteTurnRandom
+	}
+
+	for i := CastleSide(0); i < 4; i++ {
+		if board.castle&(1<<i) != 0 {
+			hash ^= ZorbrisCastleRandoms[i]
+		}
+	}
+
+	if board.enpassant != 0 {
+		hash ^= ZorbristSquareRandoms[board.enpassant]
+	}
+
+	occupied := board.whites | board.blacks
+	for occupied != 0 {
+		square := Square(occupied.Pop())
+		piece := board.Piece(square)
+		if piece != NO_PIECE {
+			hash ^= ZorbrisPieceRandoms[pieceToHashIndex(piece)][square]
+		}
+	}
+
+	return hash
+}
+
+// GetHash returns the current hash (uses incremental hash if available)
+func (board *Board) GetHash() uint64 {
+	if board.hash != 0 {
+		return board.hash
+	}
+	return board.Hash() // Fallback to old method
 }

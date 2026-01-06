@@ -4,115 +4,151 @@ import (
 	"sort"
 )
 
-type MoveOrderEntry struct {
+// ScoredMove pairs a move with its ordering score
+type ScoredMove struct {
+	move  Move
 	score Score
-	board Board
 }
 
-type MoveOrderList []MoveOrderEntry
+type ScoredMoveList []ScoredMove
 
-func (s MoveOrderList) Len() int {
-	return len(s)
-}
+func (s ScoredMoveList) Len() int           { return len(s) }
+func (s ScoredMoveList) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
+func (s ScoredMoveList) Less(i, j int) bool { return s[i].score > s[j].score }
 
-func (s MoveOrderList) Swap(i, j int) {
-	s[i], s[j] = s[j], s[i]
-}
+// KillerMoves stores killer moves per ply
+var KillerMoves [MAX_DEPTH][2]Move
 
-func (s MoveOrderList) Less(i, j int) bool {
-	return s[i].score > s[j].score
-}
+// HistoryHeuristic for history-based move ordering
+var HistoryHeuristic [2][64][64]int32
 
-//var HistoryTable [2][64][64]Score
-
-var KillerMoves [MAX_DEPTH * 10][2]Board
-
-func (board *Board) AddToKillerMoves() {
-
-	if board.move.flag&CAPTURE_MOVE == CAPTURE_MOVE || board.move.flag&PROMOTION_MOVE == PROMOTION_MOVE {
+// AddKillerMove adds a quiet move that caused a beta cutoff
+func AddKillerMove(move Move, ply int) {
+	if move.IsCapture() || move.IsPromotion() {
 		return
 	}
-
-	ply := board.plyFull
+	if ply >= MAX_DEPTH {
+		return
+	}
+	// Don't add if it's already killer[0]
+	if MoveEquals(KillerMoves[ply][0], move) {
+		return
+	}
 	KillerMoves[ply][1] = KillerMoves[ply][0]
-	KillerMoves[ply][0] = *board
+	KillerMoves[ply][0] = move
 }
 
-//func (board *Board) AddHistoryMove(delta Score) {
-//
-//	if board.move.flag&CAPTURE_MOVE == CAPTURE_MOVE || board.move.flag&PROMOTION_MOVE == PROMOTION_MOVE {
-//		return
-//	}
-//
-//	side := board.TurnIndex()
-//	delta = Max(-400, Min(400, delta))
-//	entry := HistoryTable[side][board.move.from][board.move.to]
-//	entry += 32 * delta - entry * Abs(delta) / 512
-//	HistoryTable[side][board.move.from][board.move.to] = entry
-//}
-
-func (board *Board) OrderMoves(boards []Board) (ordered []Board) {
-
-	var best *Board = nil
-
-	if hit, ok := TransTable[board.Hash()]; ok {
-		if hit.Flag == EXACT {
-			best = &hit.Best
+// UpdateHistory updates history heuristic for a move
+func UpdateHistory(move Move, side Color, depth int) {
+	if move.IsCapture() || move.IsPromotion() {
+		return
+	}
+	idx := 0
+	if side == BLACK {
+		idx = 1
+	}
+	bonus := int32(depth * depth)
+	HistoryHeuristic[idx][move.from][move.to] += bonus
+	// Prevent overflow
+	if HistoryHeuristic[idx][move.from][move.to] > 10000 {
+		// Age history table
+		for i := range HistoryHeuristic {
+			for j := range HistoryHeuristic[i] {
+				for k := range HistoryHeuristic[i][j] {
+					HistoryHeuristic[i][j][k] /= 2
+				}
+			}
 		}
 	}
-
-	unorderd := MoveOrderList{}
-
-	for _, b := range boards {
-
-		e := MoveOrderEntry{-b.Eval(), b}
-
-		if best != nil && best.Equals(&b) {
-			e.score += QUEEN_SCORE * 100
-		} else if b.Equals(&KillerMoves[b.plyFull][0]) { // TODO plyFull is hell bad
-			e.score += QUEEN_SCORE
-		} else if b.Equals(&KillerMoves[b.plyFull][1]) {
-			e.score += ROOK_SCORE
-		} else if b.move.flag&PROMOTION_MOVE == PROMOTION_MOVE { // TODO: handle promotion + capture
-			e.score += b.move.promoted.Value() - PAWN_SCORE
-		} else if b.move.flag&CAPTURE_MOVE == CAPTURE_MOVE {
-			e.score += board.SeeCapture(b.move.from, b.move.to, board.turn)
-		}
-
-		unorderd = append(unorderd, e)
-	}
-
-	sort.Sort(unorderd)
-
-	for _, b := range unorderd {
-		ordered = append(ordered, b.board)
-	}
-
-	return
 }
 
-func (board *Board) OrderMovesQuiesce(boards []Board) (ordered []Board) {
+// ClearKillers clears killer moves (call at start of search)
+func ClearKillers() {
+	for i := range KillerMoves {
+		KillerMoves[i][0] = NullMove
+		KillerMoves[i][1] = NullMove
+	}
+}
 
-	unorderd := MoveOrderList{}
+// ClearHistory clears history heuristic table
+func ClearHistory() {
+	for i := range HistoryHeuristic {
+		for j := range HistoryHeuristic[i] {
+			for k := range HistoryHeuristic[i][j] {
+				HistoryHeuristic[i][j][k] = 0
+			}
+		}
+	}
+}
 
-	for _, b := range boards {
+// OrderMoves orders moves using MVV-LVA and killer heuristics
+func (board *Board) OrderMoves(moves []Move, ply int, ttMove Move) []Move {
+	scored := make(ScoredMoveList, len(moves))
 
-		e := MoveOrderEntry{-b.Eval(), b}
-
-		diff := b.move.captured.Value() - board.Piece(b.move.from).Value()
-
-		//println(diff)
-
-		e.score += diff
-
-		unorderd = append(unorderd, e)
+	sideIdx := 0
+	if board.turn == BLACK {
+		sideIdx = 1
 	}
 
-	sort.Sort(unorderd)
+	for i, move := range moves {
+		score := Score(0)
 
-	for _, b := range unorderd {
-		ordered = append(ordered, b.board)
+		// TT move gets highest priority
+		if ttMove.flag != NO_MOVE && MoveEquals(move, ttMove) {
+			score += 1000000
+		} else if move.IsCapture() {
+			// MVV-LVA: prioritize capturing valuable pieces with less valuable pieces
+			victim := move.captured.Value()
+			attacker := board.Piece(move.from).Value()
+			score += 100000 + victim*10 - attacker
+		} else if move.IsPromotion() {
+			score += 90000 + move.promoted.Value()
+		} else if ply < MAX_DEPTH && MoveEquals(move, KillerMoves[ply][0]) {
+			score += 80000
+		} else if ply < MAX_DEPTH && MoveEquals(move, KillerMoves[ply][1]) {
+			score += 70000
+		} else {
+			// History heuristic for quiet moves
+			score += Score(HistoryHeuristic[sideIdx][move.from][move.to])
+		}
+
+		scored[i] = ScoredMove{move, score}
 	}
 
-	return
+	sort.Sort(scored)
+
+	result := make([]Move, len(moves))
+	for i, sm := range scored {
+		result[i] = sm.move
+	}
+
+	return result
+}
+
+// OrderCaptures orders capture moves using MVV-LVA
+func (board *Board) OrderCaptures(moves []Move) []Move {
+	scored := make(ScoredMoveList, len(moves))
+
+	for i, move := range moves {
+		// MVV-LVA scoring
+		victim := move.captured.Value()
+		attacker := board.Piece(move.from).Value()
+		score := victim*10 - attacker
+
+		// Promotion bonus
+		if move.IsPromotion() {
+			score += move.promoted.Value()
+		}
+
+		scored[i] = ScoredMove{move, score}
+	}
+
+	sort.Sort(scored)
+
+	result := make([]Move, len(moves))
+	for i, sm := range scored {
+		result[i] = sm.move
+	}
+
+	return result
 }

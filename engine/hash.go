@@ -11,7 +11,7 @@ func InitZorbrisRandoms() {
 
 	ZorbristWhiteTurnRandom = rand.Uint64()
 
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 4; i++ {
 		ZorbrisCastleRandoms[i] = rand.Uint64()
 	}
 

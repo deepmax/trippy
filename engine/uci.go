@@ -179,10 +179,9 @@ func UciPositionFen(fen string) {
 }
 
 func UciMove(move string) {
-
-	if move, err := uciBoard.MakeStringToMove(move); err == nil {
+	if newBoard, err := uciBoard.ApplyMoveString(move); err == nil {
 		uciWaitGroup.Wait()
-		uciBoard = *move
+		uciBoard = *newBoard
 	}
 }
 
@@ -279,13 +278,22 @@ func UciGo(params UciGoParams) {
 	go func() {
 		defer uciWaitGroup.Done()
 
-		_, pv := uciBoard.Deepening(params.depth)
+		// Initialize hash if needed
+		if uciBoard.hash == 0 {
+			uciBoard.InitHash()
+		}
 
-		fmt.Println("bestmove", pv.MoveAt(0))
-		log.Println("bestmove", pv.MoveAt(0))
+		// Run the search
+		_, bestMove := uciBoard.Deepening(params.depth)
+
+		moveStr := MoveToUCI(bestMove)
+		fmt.Println("bestmove", moveStr)
+		log.Println("bestmove", moveStr)
 	}()
 
-	if params.infinite {
+	// Set up time control
+	if params.infinite || (params.wtime == 0 && params.btime == 0 && params.movetime == 0) {
+		// Infinite mode or depth-only search (no time limits)
 		StartInfiniteTimeControl()
 	} else if params.movetime > 0 {
 		StartPerMoveTimeControl(params.movetime)
@@ -294,59 +302,3 @@ func UciGo(params UciGoParams) {
 	}
 }
 
-// formatUciScore formats a score for UCI output (cp or mate)
-func formatUciScore(score Score, depth int) string {
-	if score >= MATE_SCORE {
-		// Mate in X moves (positive for winning)
-		// MateDepth adds depth to mate scores: score = original_mate_score + depth
-		// Mate scores typically encode distance: mate_in_N = MATE_SCORE - N
-		// So: original_mate_score = score - depth, and N = MATE_SCORE - original_mate_score
-		originalMateScore := score - Score(depth)
-		mateInPlies := int(MATE_SCORE - originalMateScore)
-		// Convert plies to moves (1 move = 2 plies), round up
-		mateInMoves := (mateInPlies + 1) / 2
-		if mateInMoves < 1 {
-			mateInMoves = 1
-		}
-		// Cap at reasonable value (mate in 100 moves max)
-		if mateInMoves > 100 {
-			mateInMoves = 100
-		}
-		return fmt.Sprintf("mate %d", mateInMoves)
-	} else if score <= -MATE_SCORE {
-		// Mate in X moves (negative for losing)
-		originalMateScore := score + Score(depth)
-		mateInPlies := int(originalMateScore + MATE_SCORE)
-		mateInMoves := -(mateInPlies + 1) / 2
-		if mateInMoves > -1 {
-			mateInMoves = -1
-		}
-		// Cap at reasonable value
-		if mateInMoves < -100 {
-			mateInMoves = -100
-		}
-		return fmt.Sprintf("mate %d", mateInMoves)
-	}
-	// Centipawns
-	return fmt.Sprintf("cp %d", int(score))
-}
-
-// outputUciInfo outputs UCI info string with depth, score, nodes, time, nps, tbhits, and pv
-func outputUciInfo(depth int, score Score, nodes int64, elapsedMs int, pv Pv) {
-	scoreStr := formatUciScore(score, depth)
-	pvString := pv.LineString()
-
-	// Calculate nodes per second
-	var nps int64 = 0
-	if elapsedMs > 0 {
-		nps = (nodes * 1000) / int64(elapsedMs)
-	}
-
-	tbhits := int64(TransTableHits)
-
-	if pvString != "" {
-		fmt.Printf("info depth %d score %s nodes %d time %d nps %d tbhits %d pv %s\n", depth, scoreStr, nodes, elapsedMs, nps, tbhits, pvString)
-	} else {
-		fmt.Printf("info depth %d score %s nodes %d time %d nps %d tbhits %d\n", depth, scoreStr, nodes, elapsedMs, nps, tbhits)
-	}
-}
