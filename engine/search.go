@@ -5,19 +5,19 @@ import (
 )
 
 const MAX_DEPTH = 64
-const USE_QUIESCE = true
 
 // Pruning technique flags - enable/disable for testing
 // Note: LMR, LMP, IIR can cause missed mates when using direct Search() with full window
 // They work correctly with iterative deepening (Deepening function)
+var USE_QUIESCE = true
 var USE_NULL_MOVE_PRUNE = true
-var USE_LATE_MOVE_REDUCTION = true // Can miss mates with direct Search()
+var USE_LATE_MOVE_REDUCTION = true
 var USE_CHECK_EXTENSION = true
-var USE_REVERSE_FUTILITY = true // Too aggressive for mate finding
-var USE_FUTILITY_PRUNE = true   // Too aggressive for mate finding
+var USE_REVERSE_FUTILITY = true
+var USE_FUTILITY_PRUNE = true
 var USE_SEE_PRUNE = true
-var USE_LATE_MOVE_PRUNE = true // Can miss mates with direct Search()
-var USE_IIR = true             // Can miss mates with direct Search()
+var USE_LATE_MOVE_PRUNE = true
+var USE_IIR = true
 
 var ComputedNodes int64 = 0
 var CurrentIteration = 1

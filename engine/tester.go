@@ -11,10 +11,11 @@ func Tester() {
 
 	var b Board
 
-	b.LoadBoard(INITIAL_FEN)
+	// b.LoadBoard(INITIAL_FEN)
 	// b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
 	// b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
 	// b.LoadBoard("3b4/8/7p/5K1k/8/6p1/6P1/2R5 w - - 0 1") // 1. Rh1+ Bh4 2. Rh2 gxh2 3. g4#
+	b.LoadBoard("r1b1r1k1/ppp1qp1p/7Q/2p1n3/2Bp4/5N1P/PPP2PP1/R4RK1 w - - 0 16")
 
 	fmt.Println(b.SaveBoard())
 	b.Print()
@@ -120,3 +121,113 @@ func Tester() {
 //b.LoadBoard("4N3/4P3/4P3/4P3/kpppPppp/4P3/4P3/4K3 w - - 0 1")
 
 //b.LoadBoard("6k1/ppbb3p/2ppr1p1/4r3/1PP1N3/5B2/P4PPP/R2R2K1 w - - 1 23") // depth 8 bad move bad eval
+
+/*
+FEN: "r1b1r1k1/ppp1qp1p/7Q/2p1n3/2Bp4/5N1P/PPP2PP1/R4RK1 w - - 0 16"
+
+readyok
+>trippy(4): go wtime 300000 btime 300000 movestogo 40
+<trippy(4): info depth 1 score cp -38 nodes 120 nps 0 time 0 pv c4d5
+<trippy(4): info depth 2 score cp -40 nodes 427 nps 427000 time 1 pv c4d5 d4d3
+<trippy(4): info depth 3 score cp -37 nodes 1404 nps 280800 time 5 pv f3e5 e7e5 f2f4
+<trippy(4): info depth 4 score cp -40 nodes 2453 nps 272555 time 9 pv f3e5 e7e5 a1e1 e5e6
+<trippy(4): info depth 5 score cp -1 nodes 3839 nps 274214 time 14 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8h8
+<trippy(4): info depth 6 score cp 0 nodes 9290 nps 265428 time 35 pv a1e1 e5f3 g2f3 e7e1 h6g5 g8f8 g5h6 f8g8
+<trippy(4): info depth 7 score cp 0 nodes 15933 nps 289690 time 55 pv a1e1 e5f3 g2f3 e7e1 h6g5 g8f8 g5h6 f8g8
+<trippy(4): info depth 8 score cp 0 nodes 28472 nps 323545 time 88 pv a1e1 e5f3 g2f3 e7e1 h6g5 g8f8 g5h6 f8g8
+<trippy(4): info depth 9 score cp 36 nodes 50604 nps 351416 time 144 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 c4f1 f7f5 g5d8 f8g7
+<trippy(4): info depth 10 score cp 38 nodes 79707 nps 388814 time 205 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 c4f1 b7b6 g5d8 f8g7 d8c7
+<trippy(4): info depth 11 score cp 109 nodes 134200 nps 434304 time 309 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c5c7 b7b6
+<trippy(4): info depth 12 score cp 121 nodes 206759 nps 475308 time 435 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c5c7 e6c4 c7c4
+<trippy(4): info depth 13 score cp 123 nodes 342745 nps 508523 time 674 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c5c7 e6c4 c7c4 a8d8
+<trippy(4): info depth 14 score cp 155 nodes 607542 nps 539557 time 1126 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c5c7 e6c4 c7c4 a8d8 h2g3
+<trippy(4): info depth 15 score cp 154 nodes 1064553 nps 577619 time 1843 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 e1e7 g5c5 c8e6 c5d4 f8g8
+<trippy(4): info depth 16 score cp 148 nodes 1906706 nps 583625 time 3267 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c4e6
+<trippy(4): info depth 17 score cp 148 nodes 3097779 nps 584155 time 5303 pv f3e5 e7e5 a1e1 e5e1 h6g5 g8f8 f1e1 e8e1 g1h2 c8e6 g5c5 f8g8 c4e6
+<trippy(4): bestmove f3e5
+>shallowblue(5): position fen r1b1r1k1/ppp1qp1p/7Q/2p1n3/2Bp4/5N1P/PPP2PP1/R4RK1 w - - 0 16 moves f3e5
+>shallowblue(5): isready
+<shallowblue(5): readyok
+>shallowblue(5): go wtime 292682 btime 300000 movestogo 40
+<shallowblue(5): info depth 1 nodes 30 score cp 65 nps 30000 time 1 pv e7e5
+<shallowblue(5): info depth 2 nodes 199 score cp 56 nps 199000 time 1 pv e7e5 a2a4
+<shallowblue(5): info depth 3 nodes 1463 score cp 71 nps 292600 time 5 pv e7e5 c4b5 e8d8
+<shallowblue(5): info depth 4 nodes 4431 score cp 62 nps 276937 time 16 pv e7e5 c4b5 e8d8 h6d2
+<shallowblue(5): info depth 5 nodes 39856 score cp 68 nps 349614 time 114 pv e7e5 f2f4 e5e7 c4d3 e7e3
+<shallowblue(5): info depth 6 nodes 104855 score cp 66 nps 273772 time 383 pv e7e5 f2f4 e5g7 h6g7 g8g7 f1e1
+<shallowblue(5): info depth 7 nodes 663474 score cp 61 nps 266134 time 2493 pv e7e5 g2g4 e8e7 h6h4 e7e8 c4b5 e8e7
+<shallowblue(5): bestmove e7e5
+>trippy(4): position fen r1b1r1k1/ppp1qp1p/7Q/2p1n3/2Bp4/5N1P/PPP2PP1/R4RK1 w - - 0 16 moves f3e5 e7e5
+>trippy(4): isready
+<trippy(4): readyok
+>trippy(4): go wtime 292682 btime 293021 movestogo 39
+<trippy(4): info depth 1 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 2 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 3 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 4 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 5 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 6 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 7 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 8 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 9 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 10 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 11 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 12 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 13 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 14 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 15 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 16 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 17 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 18 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 19 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 20 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 21 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 22 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 23 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 24 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 25 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 26 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 27 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 28 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 29 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 30 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 31 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 32 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 33 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 34 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 35 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 36 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 37 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 38 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 39 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 40 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 41 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 42 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 43 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 44 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 45 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 46 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 47 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 48 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 49 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 50 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 51 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 52 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 53 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 54 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 55 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 56 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 57 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 58 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 59 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 60 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 61 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 62 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 63 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): info depth 64 score cp 0 nodes 0 nps 0 time 0 pv
+<trippy(4): bestmove a1a1
+>trippy(4): isready
+>shallowblue(5): isready
+<trippy(4): readyok
+<shallowblue(5): readyok
+*/

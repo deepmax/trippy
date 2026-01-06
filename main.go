@@ -1,10 +1,12 @@
 package main
 
 import (
+	"log"
 	"trippy/engine"
 )
 
 func main() {
+	log.Println("Starting Trippy Chess Engine")
 	engine.InitLogger()
 
 	//defer profile.Start().Stop()
@@ -12,4 +14,6 @@ func main() {
 
 	// engine.UciLoop()
 	engine.Tester()
+
+	log.Println("Quitting")
 }
