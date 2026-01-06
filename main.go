@@ -7,7 +7,8 @@ import (
 
 func main() {
 	log.Println("Starting Trippy Chess Engine")
-	engine.InitLogger()
+	eng := engine.NewEngine()
+	eng.InitLogger()
 
 	//defer profile.Start().Stop()
 	//defer profile.Start(profile.MemProfile).Stop()

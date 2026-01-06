@@ -6,6 +6,9 @@ import (
 
 // Engine encapsulates all instance-specific state for a chess engine
 type Engine struct {
+	// Engine name
+	Name string
+
 	// Transposition table
 	TransTable     [TT_SIZE]TransTableEntry
 	transTableHits uint64
@@ -46,6 +49,7 @@ type Engine struct {
 // NewEngine creates a new engine instance with initialized state
 func NewEngine() *Engine {
 	eng := &Engine{
+		Name:                 "trippy",
 		WaitGroup:            &sync.WaitGroup{},
 		UseQuiesce:           true,
 		UseNullMovePrune:     true,

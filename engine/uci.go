@@ -31,7 +31,10 @@ func (eng *Engine) UciLoop() {
 	eng.InitTransTable()
 	eng.WaitGroup = &sync.WaitGroup{}
 
-	log.Println("-- Starting Trippy Chess Engine")
+	if eng.Name == "" {
+		eng.Name = "trippy"
+	}
+	log.Printf("-- Starting %s Chess Engine\n", eng.Name)
 
 	eng.Board.LoadBoard(INITIAL_FEN)
 
@@ -107,9 +110,12 @@ func (eng *Engine) UciLoop() {
 	log.Println("-- Quitting")
 }
 
-func InitLogger() {
+func (eng *Engine) InitLogger() {
+	if eng.Name == "" {
+		eng.Name = "trippy"
+	}
 
-	logName := fmt.Sprintf("trippy-%s.log", time.Now().Format("20060102150405"))
+	logName := fmt.Sprintf("%s-%s.log", eng.Name, time.Now().Format("20060102150405"))
 	logFile, err := os.OpenFile(logName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0666)
 	if err != nil {
 		panic(err)
@@ -119,7 +125,10 @@ func InitLogger() {
 }
 
 func (eng *Engine) UciUci() {
-	fmt.Println("id name Trippy")
+	if eng.Name == "" {
+		eng.Name = "trippy"
+	}
+	fmt.Printf("id name %s\n", eng.Name)
 	fmt.Println("id author DeepMax")
 	fmt.Println("uciok")
 }
