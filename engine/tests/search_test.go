@@ -33,6 +33,16 @@ func TestSearch_Search(t *testing.T) {
 		b.LoadBoard(position.fen)
 		b.InitHash()
 
+		eng.UseQuiesce = true
+		eng.UseNullMovePrune = false
+		eng.UseLateMoveReduction = false
+		eng.UseCheckExtension = false
+		eng.UseReverseFutility = false
+		eng.UseFutilityPrune = false
+		eng.UseSeePrune = false
+		eng.UseLateMovePrune = false
+		eng.UseIIR = false
+
 		eng.InitTransTable()
 		eng.ClearKillers()
 		eng.ClearHistory()
