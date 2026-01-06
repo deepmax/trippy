@@ -4,31 +4,25 @@ import (
 	"time"
 )
 
-var Abort = false
-
-func InitTimeMan() {
-
+// StartInfiniteTimeControl starts infinite time control (no time limit)
+func (eng *Engine) StartInfiniteTimeControl() {
+	eng.Abort = false
 }
 
-func StartInfiniteTimeControl() {
-
-	Abort = false
-}
-
-func StartPerMoveTimeControl(movetime int) {
-
-	Abort = false
+// StartPerMoveTimeControl starts per-move time control
+func (eng *Engine) StartPerMoveTimeControl(movetime int) {
+	eng.Abort = false
 
 	timer := time.NewTimer(time.Duration(movetime) * time.Millisecond)
 
 	go func() {
 		<-timer.C
-		Abort = true
+		eng.Abort = true
 	}()
 }
 
-func StartPerGameTimeControl(side Color, timeWhite int, timeBlack int, incWhite int, incBlack int, movesToGo int) {
-
+// StartPerGameTimeControl starts per-game time control with increment
+func (eng *Engine) StartPerGameTimeControl(side Color, timeWhite int, timeBlack int, incWhite int, incBlack int, movesToGo int) {
 	time := 0
 	inc := 0
 
@@ -46,5 +40,5 @@ func StartPerGameTimeControl(side Color, timeWhite int, timeBlack int, incWhite 
 
 	time += (movesToGo / 2) * inc
 
-	StartPerMoveTimeControl(time / (movesToGo + 1))
+	eng.StartPerMoveTimeControl(time / (movesToGo + 1))
 }

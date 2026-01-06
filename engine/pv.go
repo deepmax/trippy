@@ -1,7 +1,7 @@
 package engine
 
 // ExtractPV extracts the principal variation from TT
-func (board *Board) ExtractPV(maxDepth int) []Move {
+func (board *Board) ExtractPV(eng *Engine, maxDepth int) []Move {
 	pv := make([]Move, 0, maxDepth)
 	seen := make(map[uint64]bool)
 
@@ -17,7 +17,7 @@ func (board *Board) ExtractPV(maxDepth int) []Move {
 		}
 		seen[hash] = true
 
-		move, ok := TransTableProbeBestMove(hash)
+		move, ok := eng.TransTableProbeBestMove(hash)
 		if !ok || move.flag == NO_MOVE {
 			break
 		}

@@ -28,17 +28,17 @@ func TestSearch_Search(t *testing.T) {
 
 	for i, position := range positions {
 
+		eng := NewEngine()
 		var b Board
 		b.LoadBoard(position.fen)
 		b.InitHash()
 
-		InitTransTable()
-		ClearKillers()
-		ClearHistory()
+		eng.InitTransTable()
+		eng.ClearKillers()
+		eng.ClearHistory()
 
 		// Initialize search history
-		SearchHistoryLen = 0
-		PushSearchHistory(b.GetHash())
+		eng.PushSearchHistory(b.GetHash())
 
 		var score Score
 
@@ -68,7 +68,7 @@ func TestSearch_Search(t *testing.T) {
 				score = b.Eval()
 			}
 		} else {
-			score = b.Search(MIN_SCORE, MAX_SCORE, position.depth, 0, true)
+			score = b.Search(eng, MIN_SCORE, MAX_SCORE, position.depth, 0, true)
 		}
 
 		score = UnMateDepth(score)
@@ -81,7 +81,7 @@ func TestSearch_Search(t *testing.T) {
 
 		// Extract PV from TT (skip for depth 0)
 		if position.depth > 0 {
-			pv := b.ExtractPV(position.depth + 1)
+			pv := b.ExtractPV(eng, position.depth+1)
 			line := ""
 			for _, m := range pv {
 				line += MoveToUCI(m) + " "

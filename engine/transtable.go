@@ -1,7 +1,5 @@
 package engine
 
-var TransTableHits uint64 = 0
-
 type CutOffFlag uint8
 
 const (
@@ -23,25 +21,24 @@ type TransTableEntry struct {
 	Flag  CutOffFlag // Type of bound
 }
 
-// Fixed-size array transposition table - much faster than map
-var TransTable [TT_SIZE]TransTableEntry
-
-func InitTransTable() {
+// InitTransTable initializes the engine's transposition table
+func (eng *Engine) InitTransTable() {
 	// Clear the table by zeroing entries
-	for i := range TransTable {
-		TransTable[i] = TransTableEntry{}
+	for i := range eng.TransTable {
+		eng.TransTable[i] = TransTableEntry{}
 	}
-	TransTableHits = 0
+	eng.transTableHits = 0
 }
 
-func CleanupTransTable() {
+// CleanupTransTable is a no-op for fixed array
+func (eng *Engine) CleanupTransTable() {
 	// No-op for fixed array, or could clear specific entries
 }
 
 // TransTableInsert stores a position in the transposition table
-func TransTableInsert(hash uint64, score Score, bestMove Move, depth int, flag CutOffFlag) {
+func (eng *Engine) TransTableInsert(hash uint64, score Score, bestMove Move, depth int, flag CutOffFlag) {
 	idx := hash & TT_MASK
-	entry := &TransTable[idx]
+	entry := &eng.TransTable[idx]
 
 	// Replacement scheme
 	if entry.Key == hash {
@@ -69,9 +66,9 @@ func TransTableInsert(hash uint64, score Score, bestMove Move, depth int, flag C
 }
 
 // TransTableProbe looks up a position in the transposition table
-func TransTableProbe(hash uint64, alpha Score, beta Score, depth int) (*TransTableEntry, bool) {
+func (eng *Engine) TransTableProbe(hash uint64, alpha Score, beta Score, depth int) (*TransTableEntry, bool) {
 	idx := hash & TT_MASK
-	entry := &TransTable[idx]
+	entry := &eng.TransTable[idx]
 
 	// Check if entry exists and matches our position
 	if entry.Key != hash {
@@ -84,7 +81,7 @@ func TransTableProbe(hash uint64, alpha Score, beta Score, depth int) (*TransTab
 		return entry, false
 	}
 
-	TransTableHits++
+	eng.transTableHits++
 
 	if entry.Flag == EXACT {
 		return entry, true
@@ -102,9 +99,9 @@ func TransTableProbe(hash uint64, alpha Score, beta Score, depth int) (*TransTab
 }
 
 // TransTableProbeBestMove returns the best move from TT if available
-func TransTableProbeBestMove(hash uint64) (Move, bool) {
+func (eng *Engine) TransTableProbeBestMove(hash uint64) (Move, bool) {
 	idx := hash & TT_MASK
-	entry := &TransTable[idx]
+	entry := &eng.TransTable[idx]
 
 	if entry.Key == hash && entry.Best.flag != NO_MOVE {
 		return entry.Best, true

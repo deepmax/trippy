@@ -16,14 +16,8 @@ func (s ScoredMoveList) Len() int           { return len(s) }
 func (s ScoredMoveList) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
 func (s ScoredMoveList) Less(i, j int) bool { return s[i].score > s[j].score }
 
-// KillerMoves stores killer moves per ply
-var KillerMoves [MAX_DEPTH][2]Move
-
-// HistoryHeuristic for history-based move ordering
-var HistoryHeuristic [2][64][64]int32
-
 // AddKillerMove adds a quiet move that caused a beta cutoff
-func AddKillerMove(move Move, ply int) {
+func (eng *Engine) AddKillerMove(move Move, ply int) {
 	if move.IsCapture() || move.IsPromotion() {
 		return
 	}
@@ -31,15 +25,15 @@ func AddKillerMove(move Move, ply int) {
 		return
 	}
 	// Don't add if it's already killer[0]
-	if MoveEquals(KillerMoves[ply][0], move) {
+	if MoveEquals(eng.KillerMoves[ply][0], move) {
 		return
 	}
-	KillerMoves[ply][1] = KillerMoves[ply][0]
-	KillerMoves[ply][0] = move
+	eng.KillerMoves[ply][1] = eng.KillerMoves[ply][0]
+	eng.KillerMoves[ply][0] = move
 }
 
 // UpdateHistory updates history heuristic for a move
-func UpdateHistory(move Move, side Color, depth int) {
+func (eng *Engine) UpdateHistory(move Move, side Color, depth int) {
 	if move.IsCapture() || move.IsPromotion() {
 		return
 	}
@@ -48,14 +42,14 @@ func UpdateHistory(move Move, side Color, depth int) {
 		idx = 1
 	}
 	bonus := int32(depth * depth)
-	HistoryHeuristic[idx][move.from][move.to] += bonus
+	eng.HistoryHeuristic[idx][move.from][move.to] += bonus
 	// Prevent overflow
-	if HistoryHeuristic[idx][move.from][move.to] > 10000 {
+	if eng.HistoryHeuristic[idx][move.from][move.to] > 10000 {
 		// Age history table
-		for i := range HistoryHeuristic {
-			for j := range HistoryHeuristic[i] {
-				for k := range HistoryHeuristic[i][j] {
-					HistoryHeuristic[i][j][k] /= 2
+		for i := range eng.HistoryHeuristic {
+			for j := range eng.HistoryHeuristic[i] {
+				for k := range eng.HistoryHeuristic[i][j] {
+					eng.HistoryHeuristic[i][j][k] /= 2
 				}
 			}
 		}
@@ -63,26 +57,26 @@ func UpdateHistory(move Move, side Color, depth int) {
 }
 
 // ClearKillers clears killer moves (call at start of search)
-func ClearKillers() {
-	for i := range KillerMoves {
-		KillerMoves[i][0] = NullMove
-		KillerMoves[i][1] = NullMove
+func (eng *Engine) ClearKillers() {
+	for i := range eng.KillerMoves {
+		eng.KillerMoves[i][0] = NullMove
+		eng.KillerMoves[i][1] = NullMove
 	}
 }
 
 // ClearHistory clears history heuristic table
-func ClearHistory() {
-	for i := range HistoryHeuristic {
-		for j := range HistoryHeuristic[i] {
-			for k := range HistoryHeuristic[i][j] {
-				HistoryHeuristic[i][j][k] = 0
+func (eng *Engine) ClearHistory() {
+	for i := range eng.HistoryHeuristic {
+		for j := range eng.HistoryHeuristic[i] {
+			for k := range eng.HistoryHeuristic[i][j] {
+				eng.HistoryHeuristic[i][j][k] = 0
 			}
 		}
 	}
 }
 
 // OrderMoves orders moves using MVV-LVA and killer heuristics
-func (board *Board) OrderMoves(moves []Move, ply int, ttMove Move) []Move {
+func (board *Board) OrderMoves(eng *Engine, moves []Move, ply int, ttMove Move) []Move {
 	scored := make(ScoredMoveList, len(moves))
 
 	sideIdx := 0
@@ -103,13 +97,13 @@ func (board *Board) OrderMoves(moves []Move, ply int, ttMove Move) []Move {
 			score += 100000 + victim*10 - attacker
 		} else if move.IsPromotion() {
 			score += 90000 + move.promoted.Value()
-		} else if ply < MAX_DEPTH && MoveEquals(move, KillerMoves[ply][0]) {
+		} else if ply < MAX_DEPTH && MoveEquals(move, eng.KillerMoves[ply][0]) {
 			score += 80000
-		} else if ply < MAX_DEPTH && MoveEquals(move, KillerMoves[ply][1]) {
+		} else if ply < MAX_DEPTH && MoveEquals(move, eng.KillerMoves[ply][1]) {
 			score += 70000
 		} else {
 			// History heuristic for quiet moves
-			score += Score(HistoryHeuristic[sideIdx][move.from][move.to])
+			score += Score(eng.HistoryHeuristic[sideIdx][move.from][move.to])
 		}
 
 		scored[i] = ScoredMove{move, score}

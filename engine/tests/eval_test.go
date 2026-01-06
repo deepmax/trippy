@@ -26,8 +26,4 @@ func TestBoard_IsChecked(t *testing.T) {
 	}
 }
 
-func init() {
-	InitZorbrisRandoms()
-	InitTransTable()
-	// InitAttackerTable()
-}
+// Zobrist tables are now initialized in package init

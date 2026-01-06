@@ -11,10 +11,6 @@ import (
 	"time"
 )
 
-var uciWaitGroup *sync.WaitGroup
-var uciBoard Board
-var uciDebug bool
-
 type UciGoParams struct {
 	searchmoves []string
 	ponder      bool
@@ -30,13 +26,14 @@ type UciGoParams struct {
 	infinite    bool
 }
 
-func UciLoop() {
-
-	InitEngine()
+// UciLoop starts the UCI protocol loop
+func (eng *Engine) UciLoop() {
+	eng.InitTransTable()
+	eng.WaitGroup = &sync.WaitGroup{}
 
 	log.Println("-- Starting Trippy Chess Engine")
 
-	uciBoard.LoadBoard(INITIAL_FEN)
+	eng.Board.LoadBoard(INITIAL_FEN)
 
 	reader := bufio.NewReader(os.Stdin)
 
@@ -44,7 +41,7 @@ func UciLoop() {
 		input, err := reader.ReadString('\n')
 
 		if err != nil && err == io.EOF {
-			uciWaitGroup.Wait()
+			eng.WaitGroup.Wait()
 			break
 		}
 
@@ -65,58 +62,49 @@ func UciLoop() {
 
 		switch cmd {
 		case "quit":
-			UciStop()
+			eng.UciStop()
 			return
 
 		case "uci":
-			UciUci()
+			eng.UciUci()
 
 		case "debug":
 			if len(tokens) > 1 {
-				uciDebug = tokens[1] == "on"
+				eng.Debug = tokens[1] == "on"
 			}
 
 		case "isready":
-			UciIsReady()
+			eng.UciIsReady()
 
 		case "ucinewgame":
-			UciNewGame()
+			eng.UciNewGame()
 
 		case "position":
-			UciPosition(tokens[1:])
+			eng.UciPosition(tokens[1:])
 
 		case "go":
-			UciGo(UciParseGoParams(tokens[1:]))
+			eng.UciGo(UciParseGoParams(tokens[1:]))
 
 		case "stop":
-			UciStop()
+			eng.UciStop()
 
 		case "ponderhit":
 			// Simplified: just continue searching (no special ponder handling)
 
 		case "help":
-			UciHelp()
+			eng.UciHelp()
 
 		case "board":
-			UciBoard()
+			eng.UciBoard()
 
 		default:
-			if uciDebug {
+			if eng.Debug {
 				fmt.Printf("info string unknown command: %s\n", cmd)
 			}
 		}
 	}
 
 	log.Println("-- Quitting")
-}
-
-func InitEngine() {
-
-	uciWaitGroup = &sync.WaitGroup{}
-
-	InitZorbrisRandoms()
-	InitTransTable()
-	InitTimeMan()
 }
 
 func InitLogger() {
@@ -130,25 +118,25 @@ func InitLogger() {
 	log.SetOutput(logFile)
 }
 
-func UciUci() {
+func (eng *Engine) UciUci() {
 	fmt.Println("id name Trippy")
 	fmt.Println("id author DeepMax")
 	fmt.Println("uciok")
 }
 
-func UciNewGame() {
-	Abort = true
-	uciWaitGroup.Wait()
-	Abort = false
-	InitEngine()
-	uciBoard.LoadBoard(INITIAL_FEN)
+func (eng *Engine) UciNewGame() {
+	eng.Abort = true
+	eng.WaitGroup.Wait()
+	eng.Abort = false
+	eng.InitTransTable()
+	eng.Board.LoadBoard(INITIAL_FEN)
 }
 
-func UciIsReady() {
+func (eng *Engine) UciIsReady() {
 	fmt.Println("readyok")
 }
 
-func UciHelp() {
+func (eng *Engine) UciHelp() {
 	help := `
 Trippy Chess Engine - Available Commands
 =========================================
@@ -203,21 +191,21 @@ Custom Commands:
 	fmt.Println(help)
 }
 
-func UciBoard() {
+func (eng *Engine) UciBoard() {
 	fmt.Println()
-	uciBoard.Print()
+	eng.Board.Print()
 	fmt.Println()
-	fmt.Println("FEN:", uciBoard.SaveBoard())
+	fmt.Println("FEN:", eng.Board.SaveBoard())
 	fmt.Println()
 }
 
-func UciStop() {
-	Abort = true
-	uciWaitGroup.Wait()
+func (eng *Engine) UciStop() {
+	eng.Abort = true
+	eng.WaitGroup.Wait()
 }
 
 // UciPosition handles: position [fen <fenstring> | startpos] [moves <move1> ... <movei>]
-func UciPosition(tokens []string) {
+func (eng *Engine) UciPosition(tokens []string) {
 	if len(tokens) == 0 {
 		return
 	}
@@ -225,7 +213,7 @@ func UciPosition(tokens []string) {
 	movesIdx := -1
 
 	if tokens[0] == "startpos" {
-		uciBoard.LoadBoard(INITIAL_FEN)
+		eng.Board.LoadBoard(INITIAL_FEN)
 		// Look for "moves" after startpos
 		for i := 1; i < len(tokens); i++ {
 			if tokens[i] == "moves" {
@@ -246,7 +234,7 @@ func UciPosition(tokens []string) {
 		}
 		if len(fenParts) > 0 {
 			fen := strings.Join(fenParts, " ")
-			uciBoard.LoadBoard(fen)
+			eng.Board.LoadBoard(fen)
 		}
 	}
 
@@ -254,10 +242,10 @@ func UciPosition(tokens []string) {
 	if movesIdx > 0 && movesIdx < len(tokens) {
 		for i := movesIdx; i < len(tokens); i++ {
 			moveStr := tokens[i]
-			if newBoard, err := uciBoard.ApplyMoveString(moveStr); err == nil {
-				uciBoard = *newBoard
+			if newBoard, err := eng.Board.ApplyMoveString(moveStr); err == nil {
+				eng.Board = *newBoard
 			} else {
-				if uciDebug {
+				if eng.Debug {
 					fmt.Printf("info string illegal move: %s\n", moveStr)
 				}
 				break
@@ -266,7 +254,7 @@ func UciPosition(tokens []string) {
 	}
 
 	// Initialize hash for the position
-	uciBoard.InitHash()
+	eng.Board.InitHash()
 }
 
 func UciParseGoParams(tokens []string) (params UciGoParams) {
@@ -356,24 +344,24 @@ func isGoKeyword(s string) bool {
 	return false
 }
 
-func UciGo(params UciGoParams) {
-	Abort = true
-	uciWaitGroup.Wait()
-	Abort = false
+func (eng *Engine) UciGo(params UciGoParams) {
+	eng.Abort = true
+	eng.WaitGroup.Wait()
+	eng.Abort = false
 
-	uciWaitGroup.Add(1)
+	eng.WaitGroup.Add(1)
 	go func() {
-		defer uciWaitGroup.Done()
+		defer eng.WaitGroup.Done()
 
 		// Initialize hash if needed
-		if uciBoard.hash == 0 {
-			uciBoard.InitHash()
+		if eng.Board.hash == 0 {
+			eng.Board.InitHash()
 		}
 
 		// Run the search
-		_, bestMove := uciBoard.Deepening(params.depth)
+		_, bestMove := eng.Board.Deepening(eng, params.depth)
 
-		if Abort {
+		if eng.Abort {
 			// Search was stopped, still need to output bestmove
 		}
 
@@ -385,11 +373,11 @@ func UciGo(params UciGoParams) {
 	// Set up time control
 	if params.infinite || (params.wtime == 0 && params.btime == 0 && params.movetime == 0) {
 		// Infinite mode or depth-only search (no time limits)
-		StartInfiniteTimeControl()
+		eng.StartInfiniteTimeControl()
 	} else if params.movetime > 0 {
-		StartPerMoveTimeControl(params.movetime)
+		eng.StartPerMoveTimeControl(params.movetime)
 	} else {
-		StartPerGameTimeControl(uciBoard.turn, params.wtime, params.btime, params.winc, params.binc, params.movestogo)
+		eng.StartPerGameTimeControl(eng.Board.turn, params.wtime, params.btime, params.winc, params.binc, params.movestogo)
 	}
 }
 

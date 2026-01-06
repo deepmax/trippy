@@ -7,7 +7,7 @@ import (
 
 func Tester() {
 
-	InitEngine()
+	eng := NewEngine()
 
 	var b Board
 
@@ -25,14 +25,14 @@ func Tester() {
 	t := time.Now()
 
 	// Run the search
-	score, bestMove := b.Deepening(depth)
+	score, bestMove := b.Deepening(eng, depth)
 
 	te := time.Since(t).Nanoseconds() / 1000000000.0
 
 	fmt.Println()
 
 	// Extract PV using new method
-	pvMoves := b.ExtractPV(depth + 5)
+	pvMoves := b.ExtractPV(eng, depth+5)
 	pvStr := ""
 	for _, m := range pvMoves {
 		pvStr += MoveToUCI(m) + " "
@@ -42,8 +42,8 @@ func Tester() {
 	fmt.Println("Best :", MoveToUCI(bestMove))
 	fmt.Println("Score:", score)
 	fmt.Println("Time :", te, "secs")
-	fmt.Println("Nodes:", ComputedNodes)
-	fmt.Println("Hits :", TransTableHits, " TT-size:", TT_SIZE)
+	fmt.Println("Nodes:", eng.ComputedNodes)
+	fmt.Println("Hits :", eng.TransTableHits(), " TT-size:", TT_SIZE)
 
 	// Show final position
 	finalBoard := b

@@ -7,8 +7,8 @@ var ZorbrisCastleRandoms [4]uint64
 var ZorbristWhiteTurnRandom uint64
 var ZorbristSquareRandoms [64]uint64
 
-func InitZorbrisRandoms() {
-
+// init initializes Zobrist hash tables once at package load time
+func init() {
 	ZorbristWhiteTurnRandom = rand.Uint64()
 
 	for i := 0; i < 4; i++ {
@@ -24,7 +24,6 @@ func InitZorbrisRandoms() {
 	for i := 0; i < 64; i++ {
 		ZorbristSquareRandoms[i] = rand.Uint64()
 	}
-
 }
 
 func (board *Board) Hash() (hash uint64) {
