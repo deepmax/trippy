@@ -243,8 +243,11 @@ func (board *Board) Eval() (score Score) {
 
 	whiteMaterial := board.MaterialEval(WHITE)
 	blackMaterial := board.MaterialEval(BLACK)
-	whiteMaterial += Score(100.0 * float32(whiteMaterial) / float32(whiteMaterial+blackMaterial))
-	blackMaterial += Score(100.0 * float32(blackMaterial) / float32(whiteMaterial+blackMaterial))
+	totalMaterial := whiteMaterial + blackMaterial
+	if totalMaterial > 0 {
+		whiteMaterial += Score(100.0 * float32(whiteMaterial) / float32(totalMaterial))
+		blackMaterial += Score(100.0 * float32(blackMaterial) / float32(totalMaterial))
+	}
 	score += whiteMaterial - blackMaterial
 
 	score += board.EvalPawns(WHITE) - board.EvalPawns(BLACK)

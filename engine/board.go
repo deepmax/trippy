@@ -800,3 +800,45 @@ func (board *Board) GetHash() uint64 {
 	}
 	return board.Hash() // Fallback to old method
 }
+
+// NullMoveUndo stores info needed to unmake a null move
+type NullMoveUndo struct {
+	enpassant Square
+	hash      uint64
+}
+
+// MakeNullMove makes a "null move" (passing the turn without moving)
+// Used for null move pruning
+func (board *Board) MakeNullMove() NullMoveUndo {
+	undo := NullMoveUndo{
+		enpassant: board.enpassant,
+		hash:      board.hash,
+	}
+
+	// Clear en passant
+	if board.enpassant != 0 {
+		board.hash ^= ZorbristSquareRandoms[board.enpassant]
+		board.enpassant = 0
+	}
+
+	// Toggle turn
+	board.turn = -board.turn
+	board.hash ^= ZorbristWhiteTurnRandom
+
+	return undo
+}
+
+// UnmakeNullMove restores the board after a null move
+func (board *Board) UnmakeNullMove(undo NullMoveUndo) {
+	board.turn = -board.turn
+	board.enpassant = undo.enpassant
+	board.hash = undo.hash
+}
+
+// HasNonPawnMaterial returns true if the side to move has non-pawn material
+// Used to avoid null move pruning in zugzwang-prone positions
+func (board *Board) HasNonPawnMaterial() bool {
+	occ := board.Occupied(board.turn)
+	nonPawn := (board.knights | board.bishops | board.rooks | board.queens) & occ
+	return nonPawn != 0
+}

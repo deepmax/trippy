@@ -5,7 +5,19 @@ import (
 )
 
 const MAX_DEPTH = 64
-const QUIESCE = true
+const USE_QUIESCE = true
+
+// Pruning technique flags - enable/disable for testing
+// Note: LMR, LMP, IIR can cause missed mates when using direct Search() with full window
+// They work correctly with iterative deepening (Deepening function)
+var USE_NULL_MOVE_PRUNE = true
+var USE_LATE_MOVE_REDUCTION = true // Can miss mates with direct Search()
+var USE_CHECK_EXTENSION = true
+var USE_REVERSE_FUTILITY = true // Too aggressive for mate finding
+var USE_FUTILITY_PRUNE = true   // Too aggressive for mate finding
+var USE_SEE_PRUNE = true
+var USE_LATE_MOVE_PRUNE = true // Can miss mates with direct Search()
+var USE_IIR = true             // Can miss mates with direct Search()
 
 var ComputedNodes int64 = 0
 var CurrentIteration = 1
@@ -56,7 +68,7 @@ func (board *Board) Search(alpha Score, beta Score, depth int, ply int, isPV boo
 
 	// Quiescence search when depth is exhausted
 	if depth <= 0 {
-		if QUIESCE {
+		if USE_QUIESCE {
 			return board.Quiesce(alpha, beta)
 		}
 		ComputedNodes++
@@ -65,17 +77,69 @@ func (board *Board) Search(alpha Score, beta Score, depth int, ply int, isPV boo
 
 	ComputedNodes++
 
+	// Check if we are in check (needed for various pruning decisions)
+	inCheck := board.IsChecked(board.turn)
+
 	// Probe transposition table
 	var ttMove Move = NullMove
 	if entry, ok := TransTableProbe(hash, alpha, beta, depth); ok {
-		if entry.Score >= MATE_SCORE || entry.Score <= -MATE_SCORE {
-			scoreDiff := Score(depth - int(entry.Depth))
-			return entry.Score + scoreDiff*Sign(entry.Score)
+		// Validate score is in reasonable range (not extreme MIN/MAX)
+		if entry.Score > MIN_SCORE+1000 && entry.Score < MAX_SCORE-1000 {
+			if entry.Score >= MATE_SCORE || entry.Score <= -MATE_SCORE {
+				scoreDiff := Score(depth - int(entry.Depth))
+				return entry.Score + scoreDiff*Sign(entry.Score)
+			}
+			return entry.Score
 		}
-		return entry.Score
+		// Invalid score, just use the TT move
+		ttMove = entry.Best
 	} else if entry != nil {
 		// Get TT move for move ordering even if score wasn't usable
 		ttMove = entry.Best
+	}
+
+	// Internal Iterative Reduction (IIR)
+	// When no TT move is available, reduce depth
+	// Don't reduce at root (ply 0) or in PV nodes
+	if USE_IIR && ttMove == NullMove && depth >= 4 && !inCheck && ply > 0 && !isPV {
+		depth--
+	}
+
+	// Null Move Pruning (NMP)
+	// Skip our turn and search at reduced depth. If opponent still can't beat beta,
+	// the position is likely too good - prune.
+	// Don't use NMP when beta is close to mate (to avoid missing mates)
+	if USE_NULL_MOVE_PRUNE && !isPV && depth >= 3 && !inCheck && board.HasNonPawnMaterial() &&
+		beta < MATE_SCORE-100 && beta > -MATE_SCORE+100 {
+		// Adaptive reduction: R = 3 + depth/4
+		R := 3 + depth/4
+		if R > depth-1 {
+			R = depth - 1
+		}
+
+		nullUndo := board.MakeNullMove()
+		nullScore := -board.Search(-beta, -beta+1, depth-1-R, ply+1, false)
+		board.UnmakeNullMove(nullUndo)
+
+		if nullScore >= beta {
+			// Don't return unproven mate scores
+			if nullScore >= MATE_SCORE-100 {
+				nullScore = beta
+			}
+			return nullScore
+		}
+	}
+
+	// Reverse Futility Pruning (Static Null Move Pruning)
+	// At shallow depths, if static eval is well above beta, return immediately
+	// Don't use when using wide search windows (mate hunting)
+	if USE_REVERSE_FUTILITY && !isPV && depth <= 3 && !inCheck &&
+		alpha > MIN_SCORE+1000 && beta < MAX_SCORE-1000 {
+		staticEval := board.Eval()
+		margin := Score(depth) * 120
+		if staticEval-margin >= beta {
+			return staticEval - margin
+		}
 	}
 
 	// Generate pseudo-legal moves
@@ -89,6 +153,21 @@ func (board *Board) Search(alpha Score, beta Score, depth int, ply int, isPV boo
 
 	// Order moves
 	orderedMoves := board.OrderMoves(moves, ply, ttMove)
+
+	// Compute static eval for futility pruning (only when needed)
+	var staticEval Score
+	staticEvalComputed := false
+	if USE_FUTILITY_PRUNE && !isPV && !inCheck && depth <= 3 {
+		staticEval = board.Eval()
+		staticEvalComputed = true
+	}
+	_ = staticEvalComputed // avoid unused warning
+
+	// Futility margins by depth
+	futilityMargin := []Score{0, 200, 300, 500}
+
+	// Late Move Pruning thresholds by depth
+	lmpThreshold := []int{0, 5, 8, 12, 18, 25}
 
 	bestScore := MIN_SCORE
 	bestMove := NullMove
@@ -106,20 +185,77 @@ func (board *Board) Search(alpha Score, beta Score, depth int, ply int, isPV boo
 		}
 
 		legalMoves++
+
+		// Check if the move gives check
+		givesCheck := USE_CHECK_EXTENSION && board.IsChecked(board.turn)
+
+		// Late Move Pruning (LMP)
+		// At shallow depths, skip quiet moves after searching enough moves
+		// Don't prune when bestScore could lead to mate
+		if USE_LATE_MOVE_PRUNE && !isPV && depth <= 4 && !inCheck && !givesCheck &&
+			!move.IsCapture() && !move.IsPromotion() &&
+			legalMoves > lmpThreshold[depth] &&
+			bestScore > -MATE_SCORE+100 && bestScore < MATE_SCORE-100 {
+			board.UnmakeMove(move, undo)
+			continue
+		}
+
+		// Futility Pruning
+		// At shallow depths, skip quiet moves that have no chance of improving alpha
+		// Don't prune near mate scores
+		if USE_FUTILITY_PRUNE && !isPV && depth <= 3 && !inCheck && !givesCheck &&
+			!move.IsCapture() && !move.IsPromotion() &&
+			legalMoves > 1 && bestScore > -MATE_SCORE+100 && bestScore < MATE_SCORE-100 &&
+			alpha > -MATE_SCORE+1000 && alpha < MATE_SCORE-1000 {
+			if staticEval+futilityMargin[depth] <= alpha {
+				board.UnmakeMove(move, undo)
+				continue
+			}
+		}
+
 		PushSearchHistory(board.GetHash())
 
 		var childScore Score
 
+		// Check extension: extend search when giving check
+		extension := 0
+		if USE_CHECK_EXTENSION && givesCheck {
+			extension = 1
+		}
+
 		// PVS: first move uses full window, others use null window
 		if isPV && legalMoves == 1 {
-			childScore = -board.Search(-beta, -alpha, depth-1, ply+1, true)
+			childScore = -board.Search(-beta, -alpha, depth-1+extension, ply+1, true)
 		} else {
-			// Null window search
-			childScore = -board.Search(-alpha-1, -alpha, depth-1, ply+1, false)
+			// Late Move Reduction (LMR)
+			// Reduce depth for later moves that are unlikely to be best
+			// Be conservative: only reduce after many moves searched
+			reduction := 0
+			if USE_LATE_MOVE_REDUCTION && legalMoves >= 6 && depth >= 3 &&
+				!inCheck && !givesCheck && !move.IsCapture() && !move.IsPromotion() &&
+				bestScore > -MATE_SCORE+100 && bestScore < MATE_SCORE-100 {
+				// Conservative reduction formula
+				reduction = 1 + depth/8 + legalMoves/12
+				// Don't reduce into qsearch, cap at depth-2
+				if reduction > depth-2 {
+					reduction = depth - 2
+				}
+				if reduction < 0 {
+					reduction = 0
+				}
+			}
 
-			// Re-search with full window if null window fails high
+			// Null window search with reduction
+			childScore = -board.Search(-alpha-1, -alpha, depth-1-reduction+extension, ply+1, false)
+
+			// Re-search at full depth if reduced search improves alpha
+			if reduction > 0 && childScore > alpha {
+				childScore = -board.Search(-alpha-1, -alpha, depth-1+extension, ply+1, false)
+			}
+
+			// Re-search with full window if null window fails high in PV
 			if childScore > alpha && childScore < beta && isPV {
-				childScore = -board.Search(-beta, -alpha, depth-1, ply+1, true)
+				childScore = -board.Search(-beta, -alpha, depth-1+extension, ply+1, true)
 			}
 		}
 
@@ -159,7 +295,8 @@ func (board *Board) Search(alpha Score, beta Score, depth int, ply int, isPV boo
 	}
 
 	// Store in transposition table
-	if bestMove.flag != NO_MOVE {
+	// Don't store extreme scores (MIN_SCORE/MAX_SCORE) as they indicate a search issue
+	if bestMove.flag != NO_MOVE && bestScore > MIN_SCORE+1000 && bestScore < MAX_SCORE-1000 {
 		TransTableInsert(hash, bestScore, bestMove, depth, flag)
 	}
 
@@ -188,10 +325,18 @@ func (board *Board) Quiesce(alpha Score, beta Score) Score {
 	orderedMoves := board.OrderCaptures(moves)
 
 	for _, move := range orderedMoves {
-		// Delta pruning
+		// Delta pruning - skip captures that can't possibly improve alpha
 		deltaMargin := move.captured.Value() + QUEEN_SCORE
 		if standPat+deltaMargin < alpha {
 			continue
+		}
+
+		// SEE Pruning - skip clearly losing captures
+		if USE_SEE_PRUNE {
+			see := board.SeeCapture(move.from, move.to, board.turn)
+			if see < 0 {
+				continue
+			}
 		}
 
 		// Make move
