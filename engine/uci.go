@@ -374,7 +374,7 @@ func (eng *Engine) UciGo(params UciGoParams) {
 			// Search was stopped, still need to output bestmove
 		}
 
-		moveStr := MoveToUCI(bestMove)
+		moveStr := MoveForUCI(bestMove)
 		fmt.Println("bestmove", moveStr)
 		log.Println("bestmove", moveStr)
 	}()
@@ -418,14 +418,14 @@ func OutputUciInfo(depth int, score Score, nodes int64, timeMs int, pv []Move) {
 
 	pvStr := ""
 	for _, m := range pv {
-		pvStr += " " + MoveToUCI(m)
+		pvStr += " " + MoveForUCI(m)
 	}
 
 	fmt.Printf("info depth %d score %s nodes %d nps %d time %d pv%s\n", depth, scoreStr, nodes, nps, timeMs, pvStr)
 }
 
-// MoveToUCI converts a Move to UCI notation
-func MoveToUCI(m Move) string {
+// MoveForUCI converts a Move to UCI notation
+func MoveForUCI(m Move) string {
 	s := strings.ToLower(SquareToLabel(m.from) + SquareToLabel(m.to))
 	if m.IsPromotion() {
 		s += strings.ToLower(string(PieceToLabel(m.promoted)))

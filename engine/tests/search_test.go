@@ -94,7 +94,7 @@ func TestSearch_Search(t *testing.T) {
 			pv := b.ExtractPV(eng, position.depth+1)
 			line := ""
 			for _, m := range pv {
-				line += MoveToUCI(m) + " "
+				line += MoveForUCI(m) + " "
 			}
 			line = strings.TrimSpace(line)
 

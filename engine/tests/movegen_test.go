@@ -148,7 +148,7 @@ func TestBoard_UpdateCastleRights(t *testing.T) {
 
 func findMove(moves []Move, item string) bool {
 	for _, move := range moves {
-		if MoveToUCI(move) == item {
+		if MoveForUCI(move) == item {
 			return true
 		}
 	}

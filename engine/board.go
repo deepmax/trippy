@@ -416,7 +416,7 @@ func (board *Board) ParseMove(moveStr string) (Move, error) {
 	legalMoves := board.GenerateLegalMoves()
 
 	for _, move := range legalMoves {
-		if MoveToUCI(move) == moveStr {
+		if MoveForUCI(move) == moveStr {
 			return move, nil
 		}
 	}
@@ -440,11 +440,6 @@ func (board *Board) ApplyMoveString(moveStr string) (*Board, error) {
 	newBoard.history = append(newBoard.history, newBoard.GetHash())
 
 	return &newBoard, nil
-}
-
-// MoveToString converts a move to UCI string (deprecated, use MoveToUCI instead)
-func (board *Board) MoveToString(move Move) string {
-	return MoveToUCI(move)
 }
 
 func (board *Board) Print() *Board {

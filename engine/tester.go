@@ -35,11 +35,11 @@ func Tester() {
 	pvMoves := b.ExtractPV(eng, depth+5)
 	pvStr := ""
 	for _, m := range pvMoves {
-		pvStr += MoveToUCI(m) + " "
+		pvStr += MoveForPGN(&b, m) + " "
 	}
 
 	fmt.Println("PV   :", pvStr)
-	fmt.Println("Best :", MoveToUCI(bestMove))
+	fmt.Println("Best :", MoveForUCI(bestMove))
 	fmt.Println("Score:", score)
 	fmt.Println("Time :", te, "secs")
 	fmt.Println("Nodes:", eng.ComputedNodes)
