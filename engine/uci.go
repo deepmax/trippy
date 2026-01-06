@@ -293,3 +293,60 @@ func UciGo(params UciGoParams) {
 		StartPerGameTimeControl(uciBoard.turn, params.wtime, params.btime, params.winc, params.binc, params.movestogo)
 	}
 }
+
+// formatUciScore formats a score for UCI output (cp or mate)
+func formatUciScore(score Score, depth int) string {
+	if score >= MATE_SCORE {
+		// Mate in X moves (positive for winning)
+		// MateDepth adds depth to mate scores: score = original_mate_score + depth
+		// Mate scores typically encode distance: mate_in_N = MATE_SCORE - N
+		// So: original_mate_score = score - depth, and N = MATE_SCORE - original_mate_score
+		originalMateScore := score - Score(depth)
+		mateInPlies := int(MATE_SCORE - originalMateScore)
+		// Convert plies to moves (1 move = 2 plies), round up
+		mateInMoves := (mateInPlies + 1) / 2
+		if mateInMoves < 1 {
+			mateInMoves = 1
+		}
+		// Cap at reasonable value (mate in 100 moves max)
+		if mateInMoves > 100 {
+			mateInMoves = 100
+		}
+		return fmt.Sprintf("mate %d", mateInMoves)
+	} else if score <= -MATE_SCORE {
+		// Mate in X moves (negative for losing)
+		originalMateScore := score + Score(depth)
+		mateInPlies := int(originalMateScore + MATE_SCORE)
+		mateInMoves := -(mateInPlies + 1) / 2
+		if mateInMoves > -1 {
+			mateInMoves = -1
+		}
+		// Cap at reasonable value
+		if mateInMoves < -100 {
+			mateInMoves = -100
+		}
+		return fmt.Sprintf("mate %d", mateInMoves)
+	}
+	// Centipawns
+	return fmt.Sprintf("cp %d", int(score))
+}
+
+// outputUciInfo outputs UCI info string with depth, score, nodes, time, nps, tbhits, and pv
+func outputUciInfo(depth int, score Score, nodes int64, elapsedMs int, pv Pv) {
+	scoreStr := formatUciScore(score, depth)
+	pvString := pv.LineString()
+
+	// Calculate nodes per second
+	var nps int64 = 0
+	if elapsedMs > 0 {
+		nps = (nodes * 1000) / int64(elapsedMs)
+	}
+
+	tbhits := int64(TransTableHits)
+
+	if pvString != "" {
+		fmt.Printf("info depth %d score %s nodes %d time %d nps %d tbhits %d pv %s\n", depth, scoreStr, nodes, elapsedMs, nps, tbhits, pvString)
+	} else {
+		fmt.Printf("info depth %d score %s nodes %d time %d nps %d tbhits %d\n", depth, scoreStr, nodes, elapsedMs, nps, tbhits)
+	}
+}

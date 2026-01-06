@@ -10,6 +10,6 @@ func main() {
 	//defer profile.Start().Stop()
 	//defer profile.Start(profile.MemProfile).Stop()
 
-	engine.UciLoop()
-	//engine.Tester()
+	// engine.UciLoop()
+	engine.Tester()
 }

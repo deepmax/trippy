@@ -58,7 +58,7 @@ func (pv Pv) Clone() Pv {
 
 func (pv Pv) MoveAt(i int) (best string) {
 
-	if len(pv) > i + 1 {
+	if len(pv) > i+1 {
 		best = pv[i].MakeMoveToString(&pv[i+1])
 	}
 
@@ -99,11 +99,11 @@ func (board *Board) MakePv() (pv *Pv) {
 
 		if h, ok := TransTable[hash]; ok {
 
-			if h.best.move.flag == NO_MOVE {
+			if h.Best.move.flag == NO_MOVE {
 				break
 			}
 
-			b = &h.best
+			b = &h.Best
 
 			pv.Append(b)
 

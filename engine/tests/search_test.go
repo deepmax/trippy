@@ -32,7 +32,7 @@ func TestSearch_Search(t *testing.T) {
 
 		InitTransTable()
 
-		score := b.Search(MIN_SCORE, MAX_SCORE, position.depth, true, true)
+		score := b.Search(MIN_SCORE, MAX_SCORE, position.depth, true)
 
 		score = UnMateDepth(score)
 

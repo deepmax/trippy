@@ -56,8 +56,8 @@ func (board *Board) OrderMoves(boards []Board) (ordered []Board) {
 	var best *Board = nil
 
 	if hit, ok := TransTable[board.Hash()]; ok {
-		if hit.flag == EXACT {
-			best = &hit.best
+		if hit.Flag == EXACT {
+			best = &hit.Best
 		}
 	}
 
