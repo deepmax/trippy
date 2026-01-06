@@ -13,8 +13,8 @@ func Tester() {
 
 	// b.LoadBoard(INITIAL_FEN)
 	// b.LoadBoard(INITIAL_FEN)
-	b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
-	// b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
+	// b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
+	b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
 	// b.LoadBoard("3b4/8/7p/5K1k/8/6p1/6P1/2R5 w - - 0 1") // 1. Rh1+ Bh4 2. Rh2 gxh2 3. g4#
 
 	fmt.Println(b.SaveBoard())

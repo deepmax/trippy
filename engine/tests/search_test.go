@@ -23,6 +23,7 @@ func TestSearch_Search(t *testing.T) {
 		{"k7/8/1KN1B3/8/8/8/8/8 w - - 2 2", 6, MATE_SCORE, "c6b4 a8b8 b4a6 b8a8 e6d5"},
 		{"2N5/8/k2K4/8/p1PB4/P7/8/8 w - - 0 1", 8, MATE_SCORE, "d6c7 a6a5 d4f6 a5a6 f6d8 a6a5 c7b7"},
 		{"k7/2PK4/8/8/8/8/8/8 w - - 0 1", 6, MATE_SCORE, "d7c6 a8a7 c7c8R a7a6 c8a8"},
+		{"r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1", 8, MATE_SCORE, "d3h7 h8h7 d7g7 h7h8 g7h7 h8g8 b7g7"},
 	}
 
 	for i, position := range positions {

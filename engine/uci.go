@@ -302,3 +302,66 @@ func UciGo(params UciGoParams) {
 	}
 }
 
+// OutputUciInfo outputs UCI info with Move-based PV
+func OutputUciInfo(depth int, score Score, nodes int64, timeMs int, pv []Move) {
+	nps := int64(0)
+	if timeMs > 0 {
+		nps = nodes * 1000 / int64(timeMs)
+	}
+
+	scoreStr := ""
+	if score >= MATE_SCORE {
+		// Positive mate: we are winning
+		// Use PV length to determine mate distance
+		mateIn := (len(pv) + 1) / 2
+		if mateIn < 1 {
+			mateIn = 1
+		}
+		scoreStr = "mate " + itoa(mateIn)
+	} else if score <= -MATE_SCORE {
+		// Negative mate: we are losing
+		mateIn := -((len(pv) + 1) / 2)
+		if mateIn > -1 {
+			mateIn = -1
+		}
+		scoreStr = "mate " + itoa(mateIn)
+	} else {
+		scoreStr = "cp " + itoa(int(score))
+	}
+
+	pvStr := ""
+	for _, m := range pv {
+		pvStr += " " + MoveToUCI(m)
+	}
+
+	fmt.Printf("info depth %d score %s nodes %d nps %d time %d pv%s\n", depth, scoreStr, nodes, nps, timeMs, pvStr)
+}
+
+// MoveToUCI converts a Move to UCI notation
+func MoveToUCI(m Move) string {
+	s := strings.ToLower(SquareToLabel(m.from) + SquareToLabel(m.to))
+	if m.IsPromotion() {
+		s += strings.ToLower(string(PieceToLabel(m.promoted)))
+	}
+	return s
+}
+
+// itoa converts int to string (simple implementation)
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	s := ""
+	for n > 0 {
+		s = string(rune('0'+n%10)) + s
+		n /= 10
+	}
+	if neg {
+		s = "-" + s
+	}
+	return s
+}
