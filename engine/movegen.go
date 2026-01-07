@@ -10,14 +10,94 @@ func (board *Board) KnightBitboardMoves(from Square) Bitboard {
 
 func (board *Board) RookBitboardMoves(from Square) Bitboard {
 	occupied := board.whites | board.blacks
-	index := (occupied & R_OCCUPANCY[from]) * R_MAGIC[from] >> (64 - R_BITS[from])
-	return ROOK_MOVES[from][index] &^ board.Occupied(board.turn)
+	fromFile := int(from.File())
+	fromRank := int(from.Rank())
+	
+	var moves Bitboard
+	
+	// North (increasing rank)
+	for r := fromRank + 1; r < 8; r++ {
+		sq := ToSquare(fromFile, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// South (decreasing rank)
+	for r := fromRank - 1; r >= 0; r-- {
+		sq := ToSquare(fromFile, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// East (increasing file)
+	for f := fromFile + 1; f < 8; f++ {
+		sq := ToSquare(f, fromRank)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// West (decreasing file)
+	for f := fromFile - 1; f >= 0; f-- {
+		sq := ToSquare(f, fromRank)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	return moves &^ board.Occupied(board.turn)
 }
 
 func (board *Board) BishopBitboardMoves(from Square) Bitboard {
 	occupied := board.whites | board.blacks
-	index := (occupied & B_OCCUPANCY[from]) * B_MAGIC[from] >> (64 - B_BITS[from])
-	return BISHOP_MOVES[from][index] &^ board.Occupied(board.turn)
+	fromFile := int(from.File())
+	fromRank := int(from.Rank())
+	
+	var moves Bitboard
+	
+	// Northeast (increasing rank and file)
+	for r, f := fromRank+1, fromFile+1; r < 8 && f < 8; r, f = r+1, f+1 {
+		sq := ToSquare(f, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// Northwest (increasing rank, decreasing file)
+	for r, f := fromRank+1, fromFile-1; r < 8 && f >= 0; r, f = r+1, f-1 {
+		sq := ToSquare(f, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// Southeast (decreasing rank, increasing file)
+	for r, f := fromRank-1, fromFile+1; r >= 0 && f < 8; r, f = r-1, f+1 {
+		sq := ToSquare(f, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	// Southwest (decreasing rank and file)
+	for r, f := fromRank-1, fromFile-1; r >= 0 && f >= 0; r, f = r-1, f-1 {
+		sq := ToSquare(f, r)
+		moves.SetBit(uint(sq))
+		if occupied.TestBit(uint(sq)) {
+			break
+		}
+	}
+	
+	return moves &^ board.Occupied(board.turn)
 }
 
 func (board *Board) QueenBitboardMoves(from Square) Bitboard {
