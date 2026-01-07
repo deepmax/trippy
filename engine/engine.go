@@ -66,9 +66,14 @@ func NewEngine() *Engine {
 }
 
 // PushSearchHistory adds a hash to the search history
+// Bounds check prevents overflow - silently ignores if stack is full
 func (eng *Engine) PushSearchHistory(hash uint64) {
-	eng.SearchHistoryStack[eng.SearchHistoryLen] = hash
-	eng.SearchHistoryLen++
+	capacity := len(eng.SearchHistoryStack)
+	if eng.SearchHistoryLen < capacity {
+		eng.SearchHistoryStack[eng.SearchHistoryLen] = hash
+		eng.SearchHistoryLen++
+	}
+	// If stack is full, silently ignore (prevents panic, recent history is more important)
 }
 
 // PopSearchHistory removes the last hash from search history

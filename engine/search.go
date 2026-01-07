@@ -330,9 +330,23 @@ func (board *Board) Deepening(eng *Engine, depth int) (Score, Move) {
 	}
 
 	// Initialize search history with game history
+	// Only use the last entries to leave room for search positions
+	// Reserve ~100 entries for search depth (MAX_DEPTH + some margin)
 	eng.SearchHistoryLen = 0
-	for _, h := range board.history {
-		eng.PushSearchHistory(h)
+	capacity := len(eng.SearchHistoryStack)
+	reserveForSearch := 100
+	maxGameHistory := capacity - reserveForSearch
+	if maxGameHistory < 0 {
+		maxGameHistory = 0
+	}
+
+	// Start from the end of history, taking only the last maxGameHistory entries
+	historyStart := len(board.history) - maxGameHistory
+	if historyStart < 0 {
+		historyStart = 0
+	}
+	for i := historyStart; i < len(board.history); i++ {
+		eng.PushSearchHistory(board.history[i])
 	}
 	eng.PushSearchHistory(board.GetHash())
 

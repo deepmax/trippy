@@ -127,7 +127,10 @@ func (sg *SelfGame) sendPosition(engine *Engine, fen string, moves []string) {
 		}
 	}
 
-	tokens := strings.Fields(cmd.String())
+	cmdStr := cmd.String()
+	fmt.Printf("-> %s: %s\n", engine.Name, cmdStr)
+
+	tokens := strings.Fields(cmdStr)
 	if len(tokens) > 1 {
 		engine.UciPosition(tokens[1:])
 	}
@@ -148,6 +151,7 @@ func (sg *SelfGame) playMove() (string, error) {
 	sg.sendPosition(engine, sg.startPosition, sg.moveHistory)
 
 	// Send isready and wait
+	fmt.Printf("-> %s: isready\n", engine.Name)
 	engine.UciIsReady()
 	// For now, assume ready immediately (UciIsReady is synchronous)
 	time.Sleep(10 * time.Millisecond) // Small delay to ensure processing
@@ -156,8 +160,11 @@ func (sg *SelfGame) playMove() (string, error) {
 	var goParams UciGoParams
 	goParams.depth = MAX_DEPTH
 
+	var goCmd strings.Builder
+	goCmd.WriteString("go")
 	if sg.timeControlType == StartPerMoveTimeControl {
 		goParams.movetime = sg.movetime
+		goCmd.WriteString(fmt.Sprintf(" movetime %d", sg.movetime))
 	} else {
 		// StartPerGameTimeControl
 		if isWhite {
@@ -173,7 +180,12 @@ func (sg *SelfGame) playMove() (string, error) {
 			goParams.binc = sg.binc
 			goParams.movestogo = sg.movestogo
 		}
+		goCmd.WriteString(fmt.Sprintf(" wtime %d btime %d winc %d binc %d movestogo %d", sg.wtime, sg.btime, sg.winc, sg.binc, sg.movestogo))
 	}
+	if goParams.depth > 0 {
+		goCmd.WriteString(fmt.Sprintf(" depth %d", goParams.depth))
+	}
+	fmt.Printf("-> %s: %s\n", engine.Name, goCmd.String())
 
 	// Get best move
 	startTime := time.Now()
@@ -245,6 +257,85 @@ func (sg *SelfGame) printMoveList() {
 		}
 
 		moveList.WriteString("  ")
+		moveNum++
+
+		// Print in lines of 5 moves each for readability
+		if moveNum > 1 && (moveNum-1)%5 == 0 {
+			fmt.Println("  " + moveList.String())
+			moveList.Reset()
+		}
+	}
+
+	// Print remaining moves
+	if moveList.Len() > 0 {
+		fmt.Println("  " + moveList.String())
+	}
+}
+
+func (sg *SelfGame) printMoveListPGN() {
+	if len(sg.moveHistory) == 0 {
+		fmt.Println("  (no moves yet)")
+		return
+	}
+
+	// Reconstruct board from start position
+	board := &Board{}
+	board.LoadBoard(sg.startPosition)
+
+	// Check if first move is for black
+	firstMoveIsBlack := board.turn == BLACK
+
+	var moveList strings.Builder
+	moveNum := 1
+	i := 0
+
+	// Handle first move if it's for black
+	if firstMoveIsBlack && len(sg.moveHistory) > 0 {
+		move, err := board.ParseMove(sg.moveHistory[i])
+		if err != nil {
+			fmt.Printf("  Error parsing move %s: %v\n", sg.moveHistory[i], err)
+			return
+		}
+		pgnMove := MoveForPGN(board, move)
+		moveList.WriteString(fmt.Sprintf("%d... %s", moveNum, pgnMove))
+		board.MakeMove(move)
+		i++
+	}
+
+	// Process remaining moves in pairs (white, black)
+	for i < len(sg.moveHistory) {
+		if moveList.Len() > 0 {
+			moveList.WriteString("  ")
+		}
+
+		moveList.WriteString(fmt.Sprintf("%d. ", moveNum))
+
+		// White's move
+		if i < len(sg.moveHistory) {
+			move, err := board.ParseMove(sg.moveHistory[i])
+			if err != nil {
+				fmt.Printf("  Error parsing move %s: %v\n", sg.moveHistory[i], err)
+				return
+			}
+			pgnMove := MoveForPGN(board, move)
+			moveList.WriteString(pgnMove)
+			board.MakeMove(move)
+			i++
+		}
+
+		// Black's move (if exists)
+		if i < len(sg.moveHistory) {
+			move, err := board.ParseMove(sg.moveHistory[i])
+			if err != nil {
+				fmt.Printf("  Error parsing move %s: %v\n", sg.moveHistory[i], err)
+				return
+			}
+			pgnMove := MoveForPGN(board, move)
+			moveList.WriteString(" " + pgnMove)
+			board.MakeMove(move)
+			i++
+		}
+
 		moveNum++
 
 		// Print in lines of 5 moves each for readability
@@ -337,6 +428,7 @@ func (sg *SelfGame) Run() error {
 		// Print board
 		log.Println("\nBoard after move:")
 		sg.currentPosition.Print()
+		fmt.Printf("FEN: %s\n", sg.currentPosition.SaveBoard())
 		log.Println()
 
 		// Print move list in human-readable format
@@ -374,7 +466,7 @@ func (sg *SelfGame) Run() error {
 
 	// Print complete move list
 	fmt.Println("\nComplete move list:")
-	sg.printMoveList()
+	sg.printMoveListPGN()
 	fmt.Println()
 
 	return nil

@@ -64,7 +64,7 @@ func MoveForPGN(board *Board, m Move) string {
 	// Check for check or checkmate after the move
 	// Make the move temporarily to check
 	undo := board.MakeMove(m)
-	isCheck := board.IsChecked(-board.turn)
+	isCheck := board.IsChecked(board.turn)
 	isCheckmate := false
 	if isCheck {
 		// Check if it's checkmate (no legal moves)

@@ -13,10 +13,13 @@ func main() {
 	//defer profile.Start().Stop()
 	//defer profile.Start(profile.MemProfile).Stop()
 
-	// engine.UciLoop()
+	// eng.UciLoop()
 	engine.Tester()
 
-	// sg := engine.NewSelfGame("6k1/8/6K1/6R1/8/8/8/8 w - - 0 1", engine.StartPerGameTimeControl)
+	// https://chess.stackexchange.com/questions/29716/positions-that-stump-engines
+	// n1QBq1k1/5p1p/5KP1/p7/8/8/8/8 w - - 1 1
+
+	// sg := engine.NewSelfGame("q4rk1/8/3Q4/8/8/8/1K5n/8 w - - 0 1", engine.StartPerGameTimeControl)
 	// sg.SetTimeControl(300000, 300000, 100, 100, 75)
 	// sg.Run()
 
