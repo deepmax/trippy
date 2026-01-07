@@ -7,17 +7,6 @@ import (
 
 type Bitboard uint64
 
-var deBruijn = [64]uint{
-	0, 47, 1, 56, 48, 27, 2, 60,
-	57, 49, 41, 37, 28, 16, 3, 61,
-	54, 58, 35, 52, 50, 42, 21, 44,
-	38, 32, 29, 23, 17, 11, 4, 62,
-	46, 55, 26, 59, 40, 36, 15, 53,
-	34, 51, 20, 43, 31, 22, 10, 45,
-	25, 39, 14, 33, 19, 30, 9, 24,
-	13, 18, 8, 12, 7, 6, 5, 63,
-}
-
 func (bitboard *Bitboard) SetBit(n uint) {
 
 	*bitboard |= SET_MASK[n]
@@ -46,25 +35,45 @@ func (bitboard Bitboard) TestBit(n uint) bool {
 	//return bitboard>>n&1 == 1
 }
 
+// PopCount returns the number of set bits (population count).
+// Uses math/bits.OnesCount64 which compiles to POPCNT instruction on x86-64
+// when available, providing significant performance improvement.
 func (bitboard Bitboard) PopCount() uint {
-
-	b := bitboard
-	b -= (b >> 1) & 0x5555555555555555
-	b = ((b >> 2) & 0x3333333333333333) + (b & 0x3333333333333333)
-	b = ((b >> 4) + b) & 0x0F0F0F0F0F0F0F0F
-	return uint((b * 0x0101010101010101) >> 56)
+	return uint(bits.OnesCount64(uint64(bitboard)))
 }
 
+// Lsb returns the index of the least significant bit (0-63).
+// Returns 64 if bitboard is 0.
+// Uses math/bits.TrailingZeros64 which compiles to BSF (Bit Scan Forward)
+// instruction on x86-64, providing significant performance improvement.
 func (bitboard Bitboard) Lsb() uint {
-
-	return deBruijn[((bitboard^(bitboard-1))*0x03F79D71B4CB0A89)>>58]
+	if bitboard == 0 {
+		return 64
+	}
+	return uint(bits.TrailingZeros64(uint64(bitboard)))
 }
 
+// Pop returns and clears the least significant bit.
+// Returns 64 if bitboard is 0.
+// Uses math/bits.TrailingZeros64 which compiles to BSF instruction on x86-64.
 func (bitboard *Bitboard) Pop() uint {
+	if *bitboard == 0 {
+		return 64
+	}
+	lsb := uint(bits.TrailingZeros64(uint64(*bitboard)))
+	*bitboard &= *bitboard - 1 // Clear the least significant bit
+	return lsb
+}
 
-	mask := *bitboard ^ (*bitboard - 1)
-	*bitboard &= *bitboard - 1
-	return deBruijn[(mask*0x03F79D71B4CB0A89)>>58]
+// Msb returns the index of the most significant bit (0-63).
+// Returns 64 if bitboard is 0.
+// Uses math/bits.LeadingZeros64 which compiles to BSR (Bit Scan Reverse)
+// instruction on x86-64, providing significant performance improvement.
+func (bitboard Bitboard) Msb() uint {
+	if bitboard == 0 {
+		return 64
+	}
+	return 63 - uint(bits.LeadingZeros64(uint64(bitboard)))
 }
 
 func (bitboard Bitboard) Rotate90L() (rotated Bitboard) {
@@ -165,7 +174,7 @@ func (bitboard Bitboard) FlipDiagA8H1() Bitboard {
 func (bitboard Bitboard) Print() {
 
 	for i := 7; i >= 0; i-- {
-		r :=  Square(i).RankByte(bitboard)
+		r := Square(i).RankByte(bitboard)
 		for k := 0; k < 8; k++ {
 			fmt.Printf("%c ", '0'+(r&1))
 			r >>= 1
