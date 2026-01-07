@@ -43,7 +43,7 @@ type SelfGame struct {
 }
 
 // NewSelfGame creates a new self-play game
-func NewSelfGame(startPosition string, timeControlType TimeControlType) *SelfGame {
+func NewSelfGame(startPosition string, timeControlType TimeControlType, moves string) *SelfGame {
 	sg := &SelfGame{
 		startPosition:   startPosition,
 		timeControlType: timeControlType,
@@ -58,6 +58,25 @@ func NewSelfGame(startPosition string, timeControlType TimeControlType) *SelfGam
 	// Initialize position
 	sg.currentPosition = &Board{}
 	sg.currentPosition.LoadBoard(startPosition)
+
+	// Initialize hash and history
+	sg.currentPosition.InitHash()
+	sg.currentPosition.history = []uint64{}
+	sg.currentPosition.history = append(sg.currentPosition.history, sg.currentPosition.GetHash())
+
+	// Apply initial moves if provided
+	if moves != "" {
+		moveStrings := strings.Fields(strings.TrimSpace(moves))
+		for _, moveStr := range moveStrings {
+			if newBoard, err := sg.currentPosition.ApplyMoveString(moveStr); err == nil {
+				sg.currentPosition = newBoard
+				sg.moveHistory = append(sg.moveHistory, moveStr)
+			} else {
+				// If a move fails, stop applying moves
+				break
+			}
+		}
+	}
 
 	return sg
 }
@@ -353,13 +372,14 @@ func (sg *SelfGame) printMoveListPGN() {
 
 // Run starts the self-play game
 func (sg *SelfGame) Run() error {
-	// Initialize both engines with start position
-	sg.whiteEngine.Board.LoadBoard(sg.startPosition)
-	sg.blackEngine.Board.LoadBoard(sg.startPosition)
-	sg.whiteEngine.Board.InitHash()
-	sg.blackEngine.Board.InitHash()
+	// Initialize both engines with current position (after initial moves if any)
+	sg.whiteEngine.Board = *sg.currentPosition
+	sg.blackEngine.Board = *sg.currentPosition
 
 	fmt.Printf("Starting self-play game from position: %s\n", sg.startPosition)
+	if len(sg.moveHistory) > 0 {
+		fmt.Printf("Initial moves applied: %s\n", strings.Join(sg.moveHistory, " "))
+	}
 	sg.currentPosition.Print()
 	fmt.Printf("Time control: %v\n", sg.timeControlType)
 	if sg.timeControlType == StartPerMoveTimeControl {

@@ -13,9 +13,9 @@ func (board *Board) Search(eng *Engine, alpha Score, beta Score, depth int, ply 
 		return 0
 	}
 
-	// Check for draw by repetition
+	// Check for draw by repetition (skip at root to allow search to explore moves)
 	hash := board.GetHash()
-	if eng.IsDrawByRepetitionSearch(hash) {
+	if ply > 0 && eng.IsDrawByRepetitionSearch(hash) {
 		return STALEMATE_SCORE
 	}
 

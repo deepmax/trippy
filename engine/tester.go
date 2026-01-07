@@ -23,12 +23,15 @@ func Tester() {
 
 	// b.LoadBoard(INITIAL_FEN)
 	// b.LoadBoard("5r1k/1p1b1p1p/p2ppb2/5P1B/1q6/1Pr3R1/2PQ2PP/5R1K w - - 0 1") // 1. Qh6 Rxg3 2. Bg6 Rxg6 3. fxg6 fxg6 4. Qxf8#
-	// b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
+	b.LoadBoard("r4r1k/1R1R2p1/7p/8/8/3Q1Ppq/P7/6K1 w - - 0 1") // 1. Qh7+ Kxh7 2. Rxg7+ Kh8 3. Rh7+ Kg8 Rbg7#
 	// b.LoadBoard("3b4/8/7p/5K1k/8/6p1/6P1/2R5 w - - 0 1") // 1. Rh1+ Bh4 2. Rh2 gxh2 3. g4#
 	// b.LoadBoard("r1b1r1k1/ppp1qp1p/7Q/2p1n3/2Bp4/5N1P/PPP2PP1/R4RK1 w - - 0 16")
 	// b.LoadBoard("7r/5pb1/3Q4/3Pn1k1/B3P1p1/4NqPp/PP3P1P/2R2RK1 b - - 0 1") // 1... Qg2+ 2. Nxg2 Nf3+ 3. Kh1 hxg2+ 4. Kxg2 Rxh2#
 	// b.LoadBoard("n1QBq1k1/5p1p/5KP1/p7/8/8/8/8 w - - 1 1")
-	b.LoadBoard("q4rk1/8/3Q4/8/8/8/1K5n/8 w - - 0 1") // Draw by repetition
+
+	// "q5k1/5r2/3Q4/8/8/8/1K5n/8 w - - 0 1" and sequence of moves are "d6g6 g8f8 g6d6 f8g8 d6g6 g8f8 g6d6 f8g8" // Draw by repetition
+
+	// b.LoadBoard("q4rk1/8/3Q4/8/8/8/1K5n/8 w - - 0 1") // Draw by repetition
 	fmt.Println(b.SaveBoard())
 	b.Print()
 

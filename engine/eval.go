@@ -169,7 +169,7 @@ func (board *Board) EvalPawns(side Color) (score Score) {
 	}
 
 	for i := uint(0); i < 8; i++ {
-		if filepawns.TestBit(i) && !filepawns.TestBit(i + 1) {
+		if filepawns.TestBit(i) && !filepawns.TestBit(i+1) {
 			islands++
 			i++
 		}
@@ -254,7 +254,7 @@ func (board *Board) Eval() (score Score) {
 
 	score += board.EvalKing(WHITE) - board.EvalKing(BLACK)
 
-	//score += board.EvalMobility(WHITE) - board.EvalMobility(BLACK)
+	score += board.EvalMobility(WHITE) - board.EvalMobility(BLACK)
 
 	if board.turn == WHITE {
 		score += 1
@@ -299,8 +299,8 @@ func (board *Board) IsDrawByRules() bool {
 
 	if board.pawns == 0 && board.rooks == 0 && board.queens == 0 {
 		nb := board.bishops | board.knights
-		if (board.whites & nb).PopCount() == 1 && (board.blacks&nb) == 0 ||
-			(board.blacks & nb).PopCount() == 1 && (board.whites&nb) == 0 {
+		if (board.whites&nb).PopCount() == 1 && (board.blacks&nb) == 0 ||
+			(board.blacks&nb).PopCount() == 1 && (board.whites&nb) == 0 {
 			return true
 		}
 	}

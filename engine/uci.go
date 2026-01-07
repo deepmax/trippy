@@ -115,13 +115,14 @@ func (eng *Engine) InitLogger() {
 		eng.Name = "trippy"
 	}
 
-	logName := fmt.Sprintf("%s-%s.log", eng.Name, time.Now().Format("20060102150405"))
-	logFile, err := os.OpenFile(logName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0666)
+	logFile, err := os.OpenFile(eng.Name+".log", os.O_RDWR|os.O_CREATE|os.O_APPEND, 0666)
 	if err != nil {
 		panic(err)
 	}
 
 	log.SetOutput(logFile)
+
+	log.Println("Logging to", eng.Name+".log", "at", time.Now().Format("2006-01-02 15:04:05"))
 }
 
 func (eng *Engine) UciUci() {
@@ -247,6 +248,11 @@ func (eng *Engine) UciPosition(tokens []string) {
 		}
 	}
 
+	// Initialize hash and history for the initial position
+	eng.Board.InitHash()
+	eng.Board.history = []uint64{}
+	eng.Board.history = append(eng.Board.history, eng.Board.GetHash())
+
 	// Apply moves if present
 	if movesIdx > 0 && movesIdx < len(tokens) {
 		for i := movesIdx; i < len(tokens); i++ {
@@ -261,9 +267,6 @@ func (eng *Engine) UciPosition(tokens []string) {
 			}
 		}
 	}
-
-	// Initialize hash for the position
-	eng.Board.InitHash()
 }
 
 func UciParseGoParams(tokens []string) (params UciGoParams) {
